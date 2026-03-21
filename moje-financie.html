@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Finančný tracker</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f7;color:#1d1d1f;min-height:100vh}
+.app{max-width:480px;margin:0 auto;padding:0.75rem;padding-bottom:90px}
+.header{text-align:center;padding:1rem 0 0.5rem;font-size:18px;font-weight:600;color:#1d1d1f}
+.tabs{display:flex;gap:3px;background:#e5e5ea;border-radius:12px;padding:4px;position:fixed;bottom:12px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:456px;z-index:100;box-shadow:0 2px 12px rgba(0,0,0,0.12)}
+.tab{flex:1;padding:7px 2px;text-align:center;font-size:10px;border-radius:9px;cursor:pointer;color:#636366;border:none;background:transparent;font-weight:500;line-height:1.4}
+.tab.active{background:#fff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,0.1)}
+.screen{display:none}.screen.active{display:block}
+.month-sel{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;background:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.month-sel button{border:none;background:transparent;color:#007aff;width:32px;height:32px;cursor:pointer;font-size:22px;border-radius:8px}
+.month-lbl{font-size:16px;font-weight:600}
+.sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:1rem}
+.metric{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.metric-lbl{font-size:11px;color:#8e8e93;margin-bottom:4px;font-weight:500}
+.metric-val{font-size:20px;font-weight:600}
+.pos{color:#34c759}.neg{color:#ff3b30}.neu{color:#1d1d1f}
+.chart-card{background:#fff;border-radius:12px;padding:12px;margin-bottom:1rem;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.chart-wrap{position:relative;width:100%;height:190px}
+.sec-title{font-size:11px;font-weight:600;color:#8e8e93;margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em}
+.cat-list{display:flex;flex-direction:column;gap:7px}
+.cat-row{display:flex;align-items:center;gap:8px}
+.cat-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.cat-name{font-size:13px;flex:1}
+.cat-bar-wrap{width:80px;height:5px;background:#e5e5ea;border-radius:3px;overflow:hidden}
+.cat-bar{height:100%;border-radius:3px}
+.cat-amt{font-size:13px;color:#636366;text-align:right;width:68px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.txs{display:flex;flex-direction:column}
+.tx{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:0.5px solid #e5e5ea;cursor:pointer}
+.tx:last-child{border:none}
+.tx-icon{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.tx-info{flex:1;min-width:0}
+.tx-name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.tx-meta{font-size:11px;color:#8e8e93;margin-top:2px}
+.tx-amt{font-size:14px;font-weight:600;white-space:nowrap}
+.filter-row{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:2px}
+.filter-row::-webkit-scrollbar{display:none}
+.fbtn{padding:6px 12px;border-radius:20px;font-size:12px;border:1.5px solid #e5e5ea;cursor:pointer;color:#636366;background:#fff;white-space:nowrap;font-weight:500}
+.fbtn.active{background:#007aff;color:#fff;border-color:#007aff}
+.add-form{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.form-row{margin-bottom:12px}
+.form-row label{font-size:12px;color:#636366;display:block;margin-bottom:5px;font-weight:500}
+.form-row input,.form-row select{width:100%;padding:10px 12px;border:1px solid #e5e5ea;border-radius:10px;background:#f5f5f7;color:#1d1d1f;font-size:15px;-webkit-appearance:none}
+.form-row input:focus,.form-row select:focus{outline:none;border-color:#007aff;background:#fff}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.type-toggle{display:flex;gap:6px;margin-bottom:14px}
+.type-btn{flex:1;padding:10px;font-size:14px;border-radius:10px;border:1.5px solid #e5e5ea;cursor:pointer;background:transparent;color:#636366;font-weight:500}
+.type-btn.aneg{background:#fff1f0;color:#c0392b;border-color:#ff3b30}
+.type-btn.apos{background:#f0fff4;color:#1a7a3a;border-color:#34c759}
+.submit-btn{width:100%;padding:14px;border-radius:12px;border:none;background:#007aff;color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:4px}
+.delete-btn{width:100%;padding:12px;border-radius:12px;border:none;background:#fff1f0;color:#ff3b30;font-size:15px;font-weight:600;cursor:pointer;margin-top:8px}
+.qcats{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.qcat{padding:7px 13px;border-radius:20px;font-size:13px;border:1.5px solid #e5e5ea;cursor:pointer;color:#636366;background:transparent;font-weight:500}
+.qcat.sel{border-color:#007aff;color:#007aff;background:#f0f7ff;font-weight:600}
+.rec-item{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:0.5px solid #e5e5ea}
+.rec-item:last-child{border:none}
+.rec-info{flex:1;min-width:0}
+.rec-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec-meta{font-size:11px;color:#8e8e93;margin-top:2px}
+.rec-amt{font-size:13px;font-weight:600;white-space:nowrap}
+.rec-actions{display:flex;gap:5px;flex-shrink:0}
+.rec-btn{padding:5px 9px;border-radius:8px;border:none;cursor:pointer;font-size:12px;font-weight:500}
+.rec-btn.edit{background:#f0f7ff;color:#007aff}
+.rec-btn.del{background:#fff1f0;color:#ff3b30}
+.add-rec-btn{width:100%;padding:11px;border-radius:10px;border:1.5px dashed #007aff;background:transparent;color:#007aff;font-size:14px;font-weight:500;cursor:pointer;margin-top:10px}
+.rec-banner{background:#fff9e6;border:1.5px solid #ff9500;border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rec-banner-text{font-size:13px;color:#7a4a00;font-weight:500;flex:1}
+.rec-apply-btn{background:#ff9500;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.exp-btn{width:100%;padding:12px 14px;border-radius:10px;border:1px solid #e5e5ea;background:#f5f5f7;color:#1d1d1f;font-size:14px;cursor:pointer;margin-bottom:8px;text-align:left;display:flex;justify-content:space-between;align-items:center;font-weight:500}
+.exp-btn:last-child{margin-bottom:0}
+.report-row{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:0.5px solid #e5e5ea}
+.report-row:last-child{border:none;font-weight:600;font-size:14px;padding-top:8px}
+.report-title{font-size:11px;font-weight:600;color:#8e8e93;margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:300;align-items:flex-end;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:480px;max-height:88vh;overflow-y:auto}
+.modal-title{font-size:17px;font-weight:600;margin-bottom:16px}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:11px 22px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:400;white-space:nowrap;font-weight:500}
+.toast.show{opacity:1}
+.tx.dup{border:2px solid #ff3b30;border-radius:12px;padding:8px;margin:4px 0;background:#fff8f8}
+.dup-banner{background:#fff1f0;border:1.5px solid #ff3b30;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.dup-banner-title{font-size:13px;font-weight:600;color:#c0392b;margin-bottom:10px}
+.dup-group{background:#fff;border:1.5px solid #ff3b30;border-radius:10px;padding:10px;margin-bottom:8px}
+.dup-group:last-child{margin-bottom:0}
+.dup-group-label{font-size:11px;font-weight:600;color:#ff3b30;margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em}
+.dup-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:0.5px solid #ffe5e5}
+.dup-row:last-of-type{border:none}
+.dup-row-info{flex:1;min-width:0}
+.dup-row-name{font-size:13px;font-weight:500;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dup-row-meta{font-size:11px;color:#8e8e93}
+.dup-row-amt{font-size:13px;font-weight:600;color:#ff3b30;white-space:nowrap;margin-right:6px}
+.dup-actions{display:flex;gap:6px;margin-top:8px}
+.dup-keep-btn{flex:1;padding:9px;border-radius:9px;border:none;background:#f0fff4;color:#1a7a3a;font-size:13px;font-weight:600;cursor:pointer}
+.dup-del-btn{flex:1;padding:9px;border-radius:9px;border:none;background:#fff1f0;color:#c0392b;font-size:13px;font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">💰 Moje financie</div>
+
+  <div id="s-dashboard" class="screen active">
+    <div id="rec-banner-wrap"></div>
+    <div class="month-sel">
+      <button onclick="chM(-1)">‹</button>
+      <span class="month-lbl" id="mlbl"></span>
+      <button onclick="chM(1)">›</button>
+    </div>
+    <div class="sum-grid">
+      <div class="metric"><div class="metric-lbl">Príjmy</div><div class="metric-val pos" id="d-inc"></div></div>
+      <div class="metric"><div class="metric-lbl">Výdavky</div><div class="metric-val neg" id="d-exp"></div></div>
+      <div class="metric"><div class="metric-lbl">Bilancia</div><div class="metric-val" id="d-bal"></div></div>
+      <div class="metric"><div class="metric-lbl">Položky</div><div class="metric-val neu" id="d-cnt"></div></div>
+    </div>
+    <div class="chart-card">
+      <div class="sec-title">Podľa kategórie</div>
+      <div class="chart-wrap"><canvas id="donut"></canvas></div>
+      <div style="height:12px"></div>
+      <div class="cat-list" id="catlist"></div>
+    </div>
+    <div class="chart-card">
+      <div class="sec-title">Mesačný trend</div>
+      <div class="chart-wrap"><canvas id="trend"></canvas></div>
+    </div>
+  </div>
+
+  <div id="s-transactions" class="screen">
+    <div id="dup-banner-wrap"></div>
+    <div class="card">
+      <div class="filter-row" id="frow"></div>
+      <div class="sec-title" id="txlbl"></div>
+      <div class="txs" id="txlist"></div>
+    </div>
+  </div>
+
+  <div id="s-add" class="screen">
+    <div class="add-form">
+      <div id="add-title" style="font-size:16px;font-weight:600;margin-bottom:14px">Nový záznam</div>
+      <div class="type-toggle">
+        <button class="type-btn aneg" id="btn-v" onclick="setType('v')">− Výdavok</button>
+        <button class="type-btn" id="btn-p" onclick="setType('p')">+ Príjem</button>
+      </div>
+      <div class="form-row"><label>Popis</label><input type="text" id="f-popis" placeholder="napr. Lidl, Káva, Nájom…"/></div>
+      <div class="form-grid">
+        <div class="form-row" style="margin:0"><label>Suma (€)</label><input type="number" id="f-suma" placeholder="0.00" step="0.01" min="0"/></div>
+        <div class="form-row" style="margin:0"><label>Dátum</label><input type="date" id="f-datum"/></div>
+      </div>
+      <div class="form-row"><label>Kategória</label><div class="qcats" id="qcats"></div></div>
+      <div class="form-row"><label>Podkategória</label><select id="f-sub"></select></div>
+      <div class="form-row"><label>Poznámka</label><input type="text" id="f-note" placeholder="voliteľné"/></div>
+      <button class="submit-btn" onclick="saveTx()">Uložiť</button>
+      <button class="delete-btn" id="f-del-btn" style="display:none" onclick="deleteCurrent()">🗑 Vymazať záznam</button>
+    </div>
+  </div>
+
+  <div id="s-recurring" class="screen">
+    <div class="card">
+      <div class="sec-title">Pravidelné mesačné položky</div>
+      <div style="font-size:12px;color:#8e8e93;margin-bottom:12px">Automaticky sa pridajú 1. každého mesiaca. Klepni na Upraviť pre zmenu.</div>
+      <div class="txs" id="rec-list"></div>
+      <button class="add-rec-btn" onclick="openRecModal(null)">+ Pridať pravidelný náklad</button>
+    </div>
+    <div class="card">
+      <div class="sec-title" style="margin-bottom:10px">Export & zdieľanie</div>
+      <button class="exp-btn" onclick="exportCSV()"><span>CSV — tento mesiac</span><span>📄</span></button>
+      <button class="exp-btn" onclick="exportAllCSV()"><span>CSV — všetky mesiace</span><span>📊</span></button>
+      <button class="exp-btn" onclick="shareEmail()"><span>Poslať e-mailom</span><span>✉️</span></button>
+      <button class="exp-btn" onclick="shareNative()"><span>AirDrop / Zdieľať</span><span>⬆️</span></button>
+    </div>
+    <div class="card">
+      <div class="sec-title" style="margin-bottom:10px">Záloha dát</div>
+      <button class="exp-btn" onclick="exportBackup()"><span>Exportovať všetky dáta</span><span>💾</span></button>
+      <button class="exp-btn" onclick="document.getElementById('import-input').click()"><span>Importovať dáta (záloha)</span><span>📥</span></button>
+      <input type="file" id="import-input" accept=".json" style="display:none" onchange="importBackup(event)">
+      <div style="font-size:11px;color:#8e8e93;margin-top:8px">Exportuj dáta v starej appke → importuj v novej. Prenáša všetky záznamy aj pravidelné náklady.</div>
+    </div>
+  </div>
+
+  <div id="s-portfolio" class="screen">
+    <div class="header" style="padding:0.5rem 0 0.25rem;font-size:16px">💼 Invest portfolio</div>
+
+    <!-- Price bar -->
+    <div id="port-prices" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px"></div>
+
+    <!-- Summary metrics -->
+    <div class="sum-grid" id="port-metrics"></div>
+
+    <!-- Allocation donut -->
+    <div class="chart-card" style="margin-top:12px">
+      <div class="sec-title">Rozloženie portfolia</div>
+      <div class="chart-wrap"><canvas id="port-donut"></canvas></div>
+      <div id="port-legend" style="display:flex;flex-direction:column;gap:6px;margin-top:12px"></div>
+    </div>
+
+    <!-- Time chart -->
+    <div class="chart-card">
+      <div class="sec-title">Vývoj hodnoty v čase</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="port-trend"></canvas></div>
+    </div>
+
+    <!-- Monthly change -->
+    <div class="chart-card">
+      <div class="sec-title">Mesačná zmena</div>
+      <div class="chart-wrap" style="height:180px"><canvas id="port-change"></canvas></div>
+    </div>
+
+    <!-- Assets list -->
+    <div class="card">
+      <div class="sec-title" style="margin-bottom:10px">Aktíva</div>
+      <div id="port-assets"></div>
+    </div>
+
+    <!-- Add snapshot button -->
+    <button onclick="openPortSnapshot()" style="width:100%;padding:13px;border-radius:12px;border:none;background:#007aff;color:#fff;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:12px">
+      📸 Pridať mesačný snapshot
+    </button>
+    <button onclick="openPortSettings()" style="width:100%;padding:11px;border-radius:12px;border:1.5px solid #e5e5ea;background:#f5f5f7;color:#1d1d1f;font-size:14px;font-weight:500;cursor:pointer;margin-bottom:80px">
+      ⚙️ Nastavenia portfolia
+    </button>
+  </div>
+
+  <!-- Portfolio snapshot modal -->
+  <div class="modal-bg" id="port-snap-modal" onclick="portBgClick(event)">
+    <div class="modal" style="max-height:92vh">
+      <div style="font-size:17px;font-weight:600;margin-bottom:4px">📸 Mesačný snapshot</div>
+      <div style="font-size:12px;color:#8e8e93;margin-bottom:16px" id="port-snap-date"></div>
+      <div id="port-snap-fields"></div>
+      <button onclick="savePortSnapshot()" style="width:100%;padding:14px;border-radius:12px;border:none;background:#007aff;color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:4px">Uložiť snapshot</button>
+    </div>
+  </div>
+
+  <!-- Portfolio settings modal -->
+  <div class="modal-bg" id="port-set-modal" onclick="portSetBgClick(event)">
+    <div class="modal" style="max-height:92vh">
+      <div style="font-size:17px;font-weight:600;margin-bottom:16px">⚙️ Počiatočné hodnoty</div>
+      <div style="font-size:12px;color:#8e8e93;margin-bottom:12px">Zadaj počiatočné množstvá / hodnoty pre každé aktívum.</div>
+      <div id="port-set-fields"></div>
+      <button onclick="savePortSettings()" style="width:100%;padding:14px;border-radius:12px;border:none;background:#007aff;color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px">Uložiť</button>
+    </div>
+  </div>
+    <div class="month-sel">
+      <button onclick="chM(-1);renderReport()">‹</button>
+      <span class="month-lbl" id="rlbl"></span>
+      <button onclick="chM(1);renderReport()">›</button>
+    </div>
+    <div id="report-body"></div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="showS('dashboard')">📊<br>Prehľad</button>
+  <button class="tab" onclick="showS('transactions')">📋<br>Záznamy</button>
+  <button class="tab" onclick="openAdd()">➕<br>Pridať</button>
+  <button class="tab" onclick="showS('recurring')">🔁<br>Pravidelné</button>
+  <button class="tab" onclick="showS('portfolio')">💼<br>Portfolio</button>
+</div>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modal-bg" onclick="bgClick(event)">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Upraviť</div>
+    <div class="type-toggle">
+      <button class="type-btn aneg" id="m-btn-v" onclick="mSetType('v')">− Výdavok</button>
+      <button class="type-btn" id="m-btn-p" onclick="mSetType('p')">+ Príjem</button>
+    </div>
+    <div class="form-row"><label>Popis</label><input type="text" id="m-popis"/></div>
+    <div class="form-grid">
+      <div class="form-row" style="margin:0"><label>Suma (€)</label><input type="number" id="m-suma" step="0.01" min="0"/></div>
+      <div class="form-row" style="margin:0" id="m-date-wrap"><label>Dátum</label><input type="date" id="m-datum"/></div>
+    </div>
+    <div class="form-row"><label>Kategória</label><div class="qcats" id="m-qcats"></div></div>
+    <div class="form-row"><label>Podkategória</label><select id="m-sub"></select></div>
+    <div class="form-row" id="m-note-wrap"><label>Poznámka</label><input type="text" id="m-note"/></div>
+    <button class="submit-btn" onclick="saveModal()">Uložiť zmeny</button>
+    <button class="delete-btn" id="m-del-btn" onclick="deleteModal()">🗑 Vymazať</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const MSK=['Január','Február','Marec','Apríl','Máj','Jún','Júl','August','September','Október','November','December'];
+const CATS={'Rodina':{icon:'👨‍👩‍👧',color:'#007aff'},'Osobne':{icon:'🧍',color:'#af52de'},'Práca':{icon:'💼',color:'#34c759'},'Investícia':{icon:'📈',color:'#ff9500'}};
+const SUBCATS={'Rodina':['Strava','Potraviny','Auto','Bývanie','Hobby & Šport','Opatrovateľka','Parkovanie','Poistenie','Darček','Rôzne'],'Osobne':['Strava','Hobby & Šport','Rôzne','Parkovanie','Potraviny','Oblečenie'],'Práca':['Strava','Parkovanie','Rôzne'],'Investícia':['Investícia','Náklad na investíciu','Rôzne']};
+
+const DEFAULT_REC=[
+  {id:'r1',n:'Istina Panónska',s:-311.02,k:'Investícia',p:'Investícia'},
+  {id:'r2',n:'Úrok Panónska',s:-101.54,k:'Investícia',p:'Náklad na investíciu'},
+  {id:'r3',n:'Správca Panónska',s:-173,k:'Investícia',p:'Náklad na investíciu'},
+  {id:'r4',n:'Istina Vienna Gate',s:-352.01,k:'Investícia',p:'Investícia'},
+  {id:'r5',n:'Úrok Vienna Gate',s:-676.84,k:'Investícia',p:'Náklad na investíciu'},
+  {id:'r6',n:'Správca Vienna Gate',s:-300,k:'Investícia',p:'Investícia'},
+  {id:'r7',n:'Invest účet',s:-200,k:'Investícia',p:'Investícia'},
+  {id:'r8',n:'Banka DDS',s:-20,k:'Investícia',p:'Investícia'},
+  {id:'r9',n:'Uniqa životné poistenie',s:-81.94,k:'Rodina',p:'Poistenie'},
+  {id:'r10',n:'Nájom Tatra Finance',s:1180,k:'Investícia',p:'Investícia'},
+  {id:'r11',n:'Otec byt',s:-400,k:'Investícia',p:'Rôzne'},
+  {id:'r12',n:'YouTube',s:-11,k:'Osobne',p:'Rôzne'},
+  {id:'r13',n:'iCloud',s:-3,k:'Osobne',p:'Rôzne'},
+  {id:'r14',n:'Nabíjanie auta',s:-100,k:'Rodina',p:'Auto'},
+];
+
+const RAW=[
+  {m:0,n:'Istina Vienna Gate',s:-396,k:'Investícia',p:'Investícia'},{m:0,n:'Úrok Vienna Gate',s:-632.85,k:'Investícia',p:'Náklad na investíciu'},{m:0,n:'Čistiareň Musto',s:-15,k:'Osobne',p:'Hobby & Šport'},{m:0,n:'Jump Street',s:-33,k:'Rodina',p:'Strava'},{m:0,n:'Nabíjanie auta',s:-100,k:'Rodina',p:'Auto'},{m:0,n:'Zážitkoland',s:-32,k:'Rodina',p:'Hobby & Šport'},{m:0,n:'Káva Keps',s:-5,k:'Práca',p:'Strava'},{m:0,n:'Asta pasta',s:-33.49,k:'Práca',p:'Strava'},{m:0,n:'Suvlaki',s:-38,k:'Rodina',p:'Strava'},{m:0,n:'Jana',s:-50,k:'Rodina',p:'Opatrovateľka'},{m:0,n:'Sauna',s:-50,k:'Osobne',p:'Hobby & Šport'},{m:0,n:'iCloud',s:-3,k:'Osobne',p:'Rôzne'},{m:0,n:'Autobazár moto',s:-8,k:'Osobne',p:'Rôzne'},{m:0,n:'Yeme obed',s:-6,k:'Osobne',p:'Strava'},{m:0,n:'Parkovanie Urban',s:-8,k:'Práca',p:'Parkovanie'},{m:0,n:'Banka poplatok',s:-2.5,k:'Osobne',p:'Rôzne'},{m:0,n:'Parkovanie',s:-0.5,k:'Rodina',p:'Parkovanie'},{m:0,n:'Bolt Food',s:-14,k:'Rodina',p:'Strava'},{m:0,n:'Lidl',s:-29,k:'Rodina',p:'Potraviny'},{m:0,n:"McDonald's káva",s:-2.1,k:'Osobne',p:'Strava'},{m:0,n:'Beija Flor káva',s:-2.8,k:'Práca',p:'Strava'},{m:0,n:'Cisárov pekár',s:-1.2,k:'Rodina',p:'Strava'},{m:0,n:'Giraffe bakery',s:-5.8,k:'Práca',p:'Strava'},{m:0,n:'Parkovanie',s:-1,k:'Práca',p:'Parkovanie'},{m:0,n:'Mod Cafe',s:-4.5,k:'Rodina',p:'Strava'},{m:0,n:'Uniqa životné poistenie',s:-81.94,k:'Rodina',p:'Poistenie'},{m:0,n:'Otec byt',s:-400,k:'Investícia',p:'Rôzne'},{m:0,n:'Tout káva',s:-2.2,k:'Rodina',p:'Strava'},{m:0,n:'Kútik Legia',s:-8.5,k:'Rodina',p:'Hobby & Šport'},
+  {m:1,n:'Výplata',s:4000,k:'Práca',p:'Rôzne'},{m:1,n:'Nájom Tatra Finance',s:1180,k:'Investícia',p:'Investícia'},{m:1,n:'Istina Panónska',s:-311.02,k:'Investícia',p:'Investícia'},{m:1,n:'Úrok Panónska',s:-101.54,k:'Investícia',p:'Náklad na investíciu'},{m:1,n:'Istina Vienna Gate',s:-352.01,k:'Investícia',p:'Investícia'},{m:1,n:'Úrok Vienna Gate',s:-676.84,k:'Investícia',p:'Náklad na investíciu'},{m:1,n:'Správca Panónska',s:-173,k:'Investícia',p:'Náklad na investíciu'},{m:1,n:'Správca Vienna Gate',s:-300,k:'Investícia',p:'Investícia'},{m:1,n:'Invest účet',s:-200,k:'Investícia',p:'Investícia'},{m:1,n:'Banka DDS',s:-20,k:'Investícia',p:'Investícia'},{m:1,n:'Prenájom Marec Amalca',s:-910,k:'Rodina',p:'Bývanie'},{m:1,n:'Trng',s:-100,k:'Osobne',p:'Hobby & Šport'},{m:1,n:'ZSE Panónska',s:-75,k:'Rodina',p:'Bývanie'},{m:1,n:'YouTube',s:-11,k:'Osobne',p:'Rôzne'},{m:1,n:'iCloud',s:-3,k:'Osobne',p:'Rôzne'},{m:1,n:'Nabíjanie auta',s:-100,k:'Rodina',p:'Auto'},{m:1,n:'Pneuservis',s:-20,k:'Rodina',p:'Auto'},{m:1,n:'Obed Noodle',s:-10,k:'Osobne',p:'Strava'},{m:1,n:'Kaucia Vienna Gate Amalca',s:-1700,k:'Rodina',p:'Bývanie'},{m:1,n:'Nájom Vienna Gate Amalca',s:-733.95,k:'Rodina',p:'Bývanie'},{m:1,n:'Kaucia garáž VG Amalca',s:-147.6,k:'Rodina',p:'Bývanie'},{m:1,n:'Nájom garáž Amalca',s:-60.64,k:'Rodina',p:'Bývanie'},{m:1,n:'Parkovacia karta VG Amalca',s:-12.3,k:'Rodina',p:'Bývanie'},{m:1,n:'Duplikát kľúča VG',s:-8,k:'Rodina',p:'Bývanie'},{m:1,n:'Burger pri sťahovaní',s:-40,k:'Rodina',p:'Strava'},{m:1,n:'Jana',s:-10,k:'Rodina',p:'Opatrovateľka'},{m:1,n:'Parkovanie VG',s:-2.5,k:'Osobne',p:'Parkovanie'},{m:1,n:'Yeme obed',s:-12,k:'Osobne',p:'Strava'},{m:1,n:'Brew bar cafe',s:-2,k:'Osobne',p:'Strava'},{m:1,n:'Tesco',s:-3.1,k:'Rodina',p:'Potraviny'},{m:1,n:'Tesco',s:-7.8,k:'Rodina',p:'Potraviny'},{m:1,n:'Bazoš Top',s:-2,k:'Osobne',p:'Rôzne'},{m:1,n:'Hanoi Garden',s:-8,k:'Osobne',p:'Strava'},{m:1,n:'Masáž',s:-45,k:'Osobne',p:'Hobby & Šport'},{m:1,n:'Sťahovanie trezoru',s:-150,k:'Rodina',p:'Bývanie'},{m:1,n:'Lopárik obed',s:-20,k:'Osobne',p:'Strava'},{m:1,n:'Obed Fresh',s:-30,k:'Práca',p:'Strava'},{m:1,n:'Kvety',s:-50,k:'Rodina',p:'Darček'},{m:1,n:'Barber',s:-30,k:'Osobne',p:'Hobby & Šport'},{m:1,n:'Parkovanie',s:-2,k:'Rodina',p:'Parkovanie'},{m:1,n:'Steakhouse',s:-110,k:'Rodina',p:'Strava'},{m:1,n:'Tout',s:-4,k:'Rodina',p:'Strava'},{m:1,n:'Block Dock',s:-19,k:'Rodina',p:'Hobby & Šport'},{m:1,n:'DaCono',s:-33,k:'Práca',p:'Strava'},{m:1,n:'Lyapis',s:-140,k:'Rodina',p:'Hobby & Šport'},{m:1,n:'Parkovanie Lyapis',s:-5,k:'Rodina',p:'Parkovanie'},{m:1,n:'Bolt Jana',s:-6,k:'Rodina',p:'Opatrovateľka'},{m:1,n:'Voda',s:-20,k:'Rodina',p:'Potraviny'},{m:1,n:'Kaviareň',s:-4,k:'Osobne',p:'Strava'},{m:1,n:'Odpadkový kôš',s:-20,k:'Rodina',p:'Bývanie'},{m:1,n:'Kaucia Vasyl',s:950,k:'Investícia',p:'Investícia'},{m:1,n:'Nájom Vasyl február',s:241,k:'Investícia',p:'Investícia'},{m:1,n:'Nájom Vasyl marec',s:950,k:'Investícia',p:'Investícia'},{m:1,n:'Vitamín C',s:-17,k:'Rodina',p:'Hobby & Šport'},{m:1,n:'Parkovanie',s:-1,k:'Rodina',p:'Parkovanie'},{m:1,n:'Mc cafe káva',s:-2.1,k:'Osobne',p:'Strava'},{m:1,n:'Autobazár',s:-8,k:'Osobne',p:'Rôzne'},{m:1,n:'Lidl',s:-28,k:'Rodina',p:'Potraviny'},{m:1,n:'Plaváreň',s:-8.5,k:'Rodina',p:'Hobby & Šport'},{m:1,n:'Uniqa životné poistenie',s:-81.94,k:'Rodina',p:'Poistenie'},{m:1,n:'Otec byt',s:-400,k:'Investícia',p:'Rôzne'},{m:1,n:'Obed',s:-35,k:'Práca',p:'Strava'},{m:1,n:'Káva',s:-4,k:'Práca',p:'Strava'},{m:1,n:'Pampers',s:-32,k:'Rodina',p:'Rôzne'},{m:1,n:'Opatrovateľka',s:-10,k:'Rodina',p:'Opatrovateľka'},{m:1,n:'Tesco',s:-14,k:'Rodina',p:'Potraviny'},
+  {m:2,n:'Výplata',s:4000,k:'Práca',p:'Rôzne'},{m:2,n:'Nájom Tatra Finance',s:1180,k:'Investícia',p:'Investícia'},{m:2,n:'Nájom Vasyl marec',s:950,k:'Investícia',p:'Investícia'},{m:2,n:'Istina Panónska',s:-311.02,k:'Investícia',p:'Investícia'},{m:2,n:'Úrok Panónska',s:-101.54,k:'Investícia',p:'Náklad na investíciu'},{m:2,n:'Správca Panónska',s:-173,k:'Investícia',p:'Náklad na investíciu'},{m:2,n:'Istina Vienna Gate',s:-352.01,k:'Investícia',p:'Investícia'},{m:2,n:'Úrok Vienna Gate',s:-676.84,k:'Investícia',p:'Náklad na investíciu'},{m:2,n:'Správca Vienna Gate',s:-300,k:'Investícia',p:'Investícia'},{m:2,n:'Invest účet',s:-200,k:'Investícia',p:'Investícia'},{m:2,n:'Banka DDS',s:-20,k:'Investícia',p:'Investícia'},{m:2,n:'Prenájom VG Amalca',s:-910,k:'Rodina',p:'Bývanie'},{m:2,n:'Nabíjanie auta',s:-100,k:'Rodina',p:'Auto'},{m:2,n:'Uniqa životné poistenie',s:-81.94,k:'Rodina',p:'Poistenie'},{m:2,n:'Trng Box',s:-100,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'YouTube',s:-11,k:'Osobne',p:'Rôzne'},{m:2,n:'iCloud',s:-3,k:'Osobne',p:'Rôzne'},{m:2,n:'Voda',s:-20,k:'Rodina',p:'Potraviny'},{m:2,n:'Keps',s:-6,k:'Rodina',p:'Strava'},{m:2,n:'Parkovanie',s:-0.5,k:'Rodina',p:'Parkovanie'},{m:2,n:'Shotgun sedačka',s:-100,k:'Rodina',p:'Hobby & Šport'},{m:2,n:'Zápas poplatok',s:-20,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Tesco',s:-31,k:'Rodina',p:'Potraviny'},{m:2,n:'Saunia predplatné',s:-46,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Autoumyváreň',s:-4,k:'Rodina',p:'Auto'},{m:2,n:'Káva Reding Tower',s:-5,k:'Práca',p:'Strava'},{m:2,n:'Parkovanie',s:-2.5,k:'Práca',p:'Parkovanie'},{m:2,n:'Vitamíny',s:-24,k:'Rodina',p:'Hobby & Šport'},{m:2,n:'Parkovacia karta VG #2',s:-12,k:'Rodina',p:'Auto'},{m:2,n:'Pekné',s:-16.45,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Sauna Košariská',s:-60,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Parkovanie',s:-1,k:'Práca',p:'Parkovanie'},{m:2,n:'Minerálka',s:-1.1,k:'Osobne',p:'Potraviny'},{m:2,n:'Asta pasta',s:-29,k:'Práca',p:'Strava'},{m:2,n:'Taxi',s:-6.5,k:'Osobne',p:'Rôzne'},{m:2,n:'Kaufland',s:-41,k:'Rodina',p:'Potraviny'},{m:2,n:'Trng',s:-10,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Kvety',s:-32,k:'Rodina',p:'Darček'},{m:2,n:'Pan králiček',s:-8,k:'Osobne',p:'Strava'},{m:2,n:'Pan králiček',s:-3,k:'Osobne',p:'Strava'},{m:2,n:'Letisko parkovanie',s:-6,k:'Rodina',p:'Parkovanie'},{m:2,n:'Masáž',s:-45,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Autoumyváreň',s:-2,k:'Rodina',p:'Auto'},{m:2,n:'Kaufland',s:-82,k:'Rodina',p:'Potraviny'},{m:2,n:'Parkovanie spot',s:-3,k:'Práca',p:'Parkovanie'},{m:2,n:'Lepiaca sada pneu bike',s:-5,k:'Rodina',p:'Hobby & Šport'},{m:2,n:'Parkovanie',s:-2,k:'Rodina',p:'Parkovanie'},{m:2,n:'Taxi Jana',s:-5,k:'Rodina',p:'Opatrovateľka'},{m:2,n:'Izonotic',s:-2.5,k:'Osobne',p:'Potraviny'},{m:2,n:'Parkovanie',s:-1,k:'Práca',p:'Parkovanie'},{m:2,n:'Sports Direct',s:-30,k:'Osobne',p:'Oblečenie'},{m:2,n:'Konn káva',s:-2.6,k:'Osobne',p:'Strava'},{m:2,n:'Káva s mamou',s:-5,k:'Osobne',p:'Strava'},{m:2,n:'Dúchi mame darček',s:-26,k:'Rodina',p:'Darček'},{m:2,n:'Roxor',s:-50,k:'Rodina',p:'Strava'},{m:2,n:'Keps',s:-3,k:'Osobne',p:'Strava'},{m:2,n:'Artur',s:-11,k:'Rodina',p:'Strava'},{m:2,n:'Parkovanie',s:-3,k:'Rodina',p:'Parkovanie'},{m:2,n:'Parkovanie',s:-2,k:'Práca',p:'Parkovanie'},{m:2,n:'Warzone záznam',s:-8,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Papa Turkish',s:-7.7,k:'Osobne',p:'Strava'},{m:2,n:'Trng',s:-40,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Inzerát moto',s:-8,k:'Osobne',p:'Rôzne'},{m:2,n:'Kebab',s:-10,k:'Osobne',p:'Strava'},{m:2,n:'Zara',s:-52,k:'Osobne',p:'Oblečenie'},{m:2,n:'Kaufland',s:-45,k:'Rodina',p:'Potraviny'},{m:2,n:'Poistka apartmánu Vienna Gate',s:-249,k:'Investícia',p:'Náklad na investíciu'},{m:2,n:'Muzuri',s:-5,k:'Osobne',p:'Strava'},{m:2,n:'Investície trading',s:-4000,k:'Investícia',p:'Investícia'},
+];
+
+function initD(arr){return arr.map((t,i)=>({...t,id:t.id||(Date.now()+i),ts:t.ts||new Date(2026,t.m,15).toISOString(),note:t.note||''}));}
+let TXS=(()=>{try{const s=localStorage.getItem('fin_v6');if(s)return JSON.parse(s);}catch(e){}return initD(RAW);})();
+let REC=(()=>{try{const s=localStorage.getItem('fin_rec2');if(s)return JSON.parse(s);}catch(e){}return DEFAULT_REC;})();
+let APPLIED=(()=>{try{const s=localStorage.getItem('fin_app2');if(s)return JSON.parse(s);}catch(e){}return [];})();
+
+function save(){try{localStorage.setItem('fin_v6',JSON.stringify(TXS));localStorage.setItem('fin_rec2',JSON.stringify(REC));localStorage.setItem('fin_app2',JSON.stringify(APPLIED));}catch(e){}}
+
+let curM=2,activeF='all',entryT='v',selCat='',editId=null;
+let mMode='tx',mRecId=null,mType='v',mCat='';
+let dChart=null,tChart=null;
+
+function mTx(m){return TXS.filter(t=>t.m===m);}
+
+function checkRec(){
+  const now=new Date();
+  const key=now.getFullYear()+'-'+now.getMonth();
+  if(now.getDate()===1&&!APPLIED.includes(key)){applyRec(now.getMonth(),true);}
+}
+
+function applyRec(month,auto){
+  const now=new Date();
+  REC.forEach(r=>{TXS.push({id:Date.now()+Math.random(),m:month,n:r.n,s:r.s,k:r.k,p:r.p,note:'🔁 pravidelný',ts:new Date(now.getFullYear(),month,1,8,0).toISOString()});});
+  const key=now.getFullYear()+'-'+month;
+  if(!APPLIED.includes(key))APPLIED.push(key);
+  save();if(!auto)toast('Pravidelné náklady pridané ✓');
+  renderDash();renderRecBanner();
+}
+
+function recAlreadyInMonth(month){
+  // Check if recurring items are already present in this month's data
+  if(!REC.length) return true;
+  const txs=mTx(month);
+  const recNames=new Set(REC.map(r=>r.n.trim().toLowerCase()));
+  return txs.some(t=>recNames.has(t.n.trim().toLowerCase()));
+}
+
+function renderRecBanner(){
+  const wrap=document.getElementById('rec-banner-wrap');
+  if(recAlreadyInMonth(curM)||!REC.length){wrap.innerHTML='';return;}
+  const tot=REC.filter(r=>r.s<0).reduce((a,b)=>a+b.s,0);
+  wrap.innerHTML=`<div class="rec-banner"><div class="rec-banner-text">🔁 Pravidelné položky pre ${MSK[curM]} nie sú pridané<br><small style="font-weight:400">${REC.length} položiek · ${Math.abs(tot).toFixed(0)} € výdavkov</small></div><button class="rec-apply-btn" onclick="applyRec(${curM},false)">Pridať teraz</button></div>`;
+}
+
+function showS(s){
+  document.querySelectorAll('.screen').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(e=>e.classList.remove('active'));
+  document.getElementById('s-'+s).classList.add('active');
+  ['dashboard','transactions','add','recurring','portfolio'].forEach((n,i)=>{if(n===s)document.querySelectorAll('.tab')[i].classList.add('active');});
+  if(s==='dashboard')renderDash();
+  if(s==='transactions')renderTxs();
+  if(s==='report')renderReport();
+  if(s==='recurring')renderRecurring();
+  if(s==='portfolio'){renderPortfolio();}
+}
+
+function chM(d){curM=Math.max(0,Math.min(11,curM+d));renderDash();document.getElementById('rlbl').textContent=MSK[curM]+' 2026';}
+
+function renderDash(){
+  document.getElementById('mlbl').textContent=MSK[curM]+' 2026';
+  const txs=mTx(curM);
+  const inc=txs.filter(t=>t.s>0).reduce((a,b)=>a+b.s,0);
+  const exp=txs.filter(t=>t.s<0).reduce((a,b)=>a+b.s,0);
+  const bal=inc+exp;
+  document.getElementById('d-inc').textContent='+'+inc.toFixed(2)+' €';
+  document.getElementById('d-exp').textContent=exp.toFixed(2)+' €';
+  const be=document.getElementById('d-bal');
+  be.textContent=(bal>=0?'+':'')+bal.toFixed(2)+' €';be.className='metric-val '+(bal>=0?'pos':'neg');
+  document.getElementById('d-cnt').textContent=txs.length;
+  const ct={};txs.filter(t=>t.s<0).forEach(t=>{ct[t.k]=(ct[t.k]||0)+Math.abs(t.s);});
+  const sorted=Object.entries(ct).sort((a,b)=>b[1]-a[1]);
+  const mx=sorted[0]?.[1]||1;
+  document.getElementById('catlist').innerHTML=sorted.map(([k,v])=>{const c=CATS[k]||{color:'#888'};return`<div class="cat-row"><div class="cat-dot" style="background:${c.color}"></div><span class="cat-name">${k}</span><div class="cat-bar-wrap"><div class="cat-bar" style="width:${(v/mx*100).toFixed(0)}%;background:${c.color}"></div></div><span class="cat-amt">-${v.toFixed(0)} €</span></div>`;}).join('');
+  renderDonut(sorted);renderTrend();renderRecBanner();updateDupTabBadge();
+}
+
+function renderDonut(sorted){
+  if(dChart){dChart.destroy();dChart=null;}
+  if(!sorted.length)return;
+  dChart=new Chart(document.getElementById('donut'),{type:'doughnut',data:{labels:sorted.map(([k])=>k),datasets:[{data:sorted.map(([,v])=>Math.round(v)),backgroundColor:sorted.map(([k])=>(CATS[k]||{color:'#888'}).color),borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+c.label+': '+c.parsed.toFixed(0)+' €'}}}}});
+}
+
+function renderTrend(){
+  if(tChart){tChart.destroy();tChart=null;}
+  const all=[0,1,2,3,4,5,6,7,8,9,10,11].filter(m=>mTx(m).length>0).slice(-4);
+  tChart=new Chart(document.getElementById('trend'),{type:'bar',data:{labels:all.map(m=>MSK[m].substring(0,3)),datasets:[{label:'Príjmy',data:all.map(m=>mTx(m).filter(t=>t.s>0).reduce((a,b)=>a+b.s,0)),backgroundColor:'#34c759',borderRadius:4},{label:'Výdavky',data:all.map(m=>Math.abs(mTx(m).filter(t=>t.s<0).reduce((a,b)=>a+b.s,0))),backgroundColor:'#ff3b30',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{callback:v=>v+'€'}}}}});
+}
+
+function findDuplicates(txs){
+  const groups={};
+  txs.filter(t=>!t.dupOk).forEach(t=>{
+    // Include category in key — same name + same category + same month + same sum = duplicate
+    const key=t.n.trim().toLowerCase()+'|'+t.k+'|'+t.m+'|'+t.s.toFixed(2);
+    if(!groups[key])groups[key]=[];
+    groups[key].push(t);
+  });
+  return Object.values(groups).filter(g=>g.length>1);
+}
+
+function renderDupBanner(){
+  const wrap=document.getElementById('dup-banner-wrap');
+  const txs=mTx(curM);
+  const dups=findDuplicates(txs);
+  if(!dups.length){wrap.innerHTML='';return;}
+  const total=dups.reduce((a,g)=>a+g.length,0);
+  let html=`<div class="dup-banner"><div class="dup-banner-title">⚠️ Možné duplikáty — ${total} položiek v ${dups.length} skupinách</div>`;
+  dups.forEach((group)=>{
+    const c=CATS[group[0].k]||{color:'#888',icon:'💰'};
+    html+=`<div class="dup-group">`;
+    html+=`<div class="dup-group-label">${c.icon} ${group[0].n} · ${group[0].s.toFixed(2)} € · ${MSK[group[0].m]}</div>`;
+    group.forEach(t=>{
+      const dt=new Date(t.ts);
+      const ds=dt.getDate()+'.'+(dt.getMonth()+1)+'. '+dt.getHours().toString().padStart(2,'0')+':'+dt.getMinutes().toString().padStart(2,'0');
+      html+=`<div class="dup-row"><div class="dup-row-info"><div class="dup-row-name">${t.n}</div><div class="dup-row-meta">${t.k} · ${t.p} · ${ds}${t.note&&!t.note.includes('pravidelný')?' · '+t.note:''}</div></div><div class="dup-row-amt">${t.s.toFixed(2)} €</div></div>`;
+    });
+    const ids=group.map(t=>"'"+t.id+"'").join(',');
+    html+=`<div class="dup-actions">
+      <button class="dup-keep-btn" onclick="dismissDupGroup([${ids}])">✓ Ponechať oba</button>
+      <button class="dup-del-btn" onclick="deleteDupExtras([${ids}])">🗑 Zmazať kópie</button>
+    </div></div>`;
+  });
+  html+='</div>';
+  wrap.innerHTML=html;
+}
+
+function dismissDupGroup(ids){
+  // Mark each transaction as manually confirmed so it won't show as duplicate
+  ids.forEach(id=>{
+    const i=TXS.findIndex(x=>String(x.id)===String(id));
+    if(i>=0) TXS[i]={...TXS[i],dupOk:true};
+  });
+  save();renderDupBanner();renderTxs();updateDupTabBadge();toast('Ponechané ✓');
+}
+
+function deleteDupExtras(ids){
+  // Keep the first, delete the rest
+  const toDelete=ids.slice(1).map(String);
+  TXS=TXS.filter(t=>!toDelete.includes(String(t.id)));
+  save();renderDupBanner();renderTxs();renderDash();toast('Kópie vymazané ✓');
+}
+
+function renderTxs(){
+  const txs=mTx(curM);
+  const cats=['all',...new Set(txs.map(t=>t.k))];
+  document.getElementById('frow').innerHTML=cats.map(c=>`<button class="fbtn ${activeF===c?'active':''}" onclick="setF('${c}')">${c==='all'?'Všetky':c}</button>`).join('');
+  const fil=activeF==='all'?txs:txs.filter(t=>t.k===activeF);
+  document.getElementById('txlbl').textContent=fil.length+' položiek — '+MSK[curM];
+
+  // Find duplicate IDs
+  const allDups=findDuplicates(txs);
+  const dupIds=new Set();
+  allDups.forEach(g=>g.forEach(t=>dupIds.add(String(t.id))));
+
+  // Separate recurring vs normal
+  const recNames=new Set(REC.map(r=>r.n.trim().toLowerCase()));
+  const recItems=fil.filter(t=>recNames.has(t.n.trim().toLowerCase())&&t.note&&t.note.includes('pravidelný'));
+  const normalItems=fil.filter(t=>!(recNames.has(t.n.trim().toLowerCase())&&t.note&&t.note.includes('pravidelný')));
+
+  function txHTML(t){
+    const c=CATS[t.k]||{color:'#888',icon:'💰'};
+    const dt=new Date(t.ts);
+    const ds=dt.getDate()+'.'+(dt.getMonth()+1)+'. '+dt.getHours().toString().padStart(2,'0')+':'+dt.getMinutes().toString().padStart(2,'0');
+    const isDup=dupIds.has(String(t.id));
+    return`<div class="tx${isDup?' dup':''}" onclick="openEditModal('${t.id}')"><div class="tx-icon" style="background:${c.color}22">${c.icon}</div><div class="tx-info"><div class="tx-name">${t.n}${isDup?' <span style="color:#ff3b30;font-size:11px">⚠️</span>':''}</div><div class="tx-meta">${t.k} · ${t.p} · ${ds}${t.note&&!t.note.includes('pravidelný')?' · '+t.note:''}</div></div><div class="tx-amt ${t.s<0?'neg':'pos'}">${t.s>0?'+':''}${t.s.toFixed(2)} €</div></div>`;
+  }
+
+  let html='';
+  if(recItems.length>0){
+    html+=`<div style="background:#f0f7ff;border:1.5px solid #b3d4f7;border-radius:10px;padding:8px 10px;margin-bottom:8px">`;
+    html+=`<div style="font-size:10px;font-weight:600;color:#007aff;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">🔁 Pravidelné</div>`;
+    html+=recItems.map(t=>txHTML(t)).join('');
+    html+=`</div>`;
+    if(normalItems.length>0){
+      html+=`<div style="font-size:10px;font-weight:600;color:#8e8e93;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">Ostatné</div>`;
+    }
+  }
+  html+=normalItems.map(t=>txHTML(t)).join('');
+  document.getElementById('txlist').innerHTML=html;
+  renderDupBanner();
+}
+function setF(f){activeF=f;renderTxs();}
+
+function openAdd(){
+  editId=null;selCat='';entryT='v';
+  document.getElementById('add-title').textContent='Nový záznam';
+  document.getElementById('f-popis').value='';
+  document.getElementById('f-suma').value='';
+  document.getElementById('f-note').value='';
+  document.getElementById('f-datum').value=new Date().toISOString().split('T')[0];
+  document.getElementById('btn-v').className='type-btn aneg';
+  document.getElementById('btn-p').className='type-btn';
+  document.getElementById('f-del-btn').style.display='none';
+  renderQcats();
+  // activate screen and tab
+  document.querySelectorAll('.screen').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(e=>e.classList.remove('active'));
+  document.getElementById('s-add').classList.add('active');
+  document.querySelectorAll('.tab')[2].classList.add('active');
+}
+
+function renderQcats(){
+  document.getElementById('qcats').innerHTML=Object.keys(CATS).map(k=>`<button class="qcat ${selCat===k?'sel':''}" onclick="selC('${k}')">${CATS[k].icon} ${k}</button>`).join('');
+  const subs=SUBCATS[selCat]||['Rôzne'];document.getElementById('f-sub').innerHTML=subs.map(s=>`<option>${s}</option>`).join('');
+}
+function selC(k){selCat=k;renderQcats();}
+function setType(t){entryT=t;document.getElementById('btn-v').className='type-btn '+(t==='v'?'aneg':'');document.getElementById('btn-p').className='type-btn '+(t==='p'?'apos':'');}
+
+function saveTx(){
+  const n=document.getElementById('f-popis').value.trim();
+  const s=parseFloat(document.getElementById('f-suma').value);
+  const d=document.getElementById('f-datum').value;
+  const note=document.getElementById('f-note').value.trim();
+  if(!n||isNaN(s)||s<=0){toast('⚠️ Vyplň popis a sumu');return;}
+  if(!selCat){toast('⚠️ Vyber kategóriu');return;}
+  const sub=document.getElementById('f-sub').value;
+  const m=new Date(d).getMonth();
+  const now=new Date();
+  const ts=new Date(d+'T'+now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':00').toISOString();
+  const sv=entryT==='v'?-Math.abs(s):Math.abs(s);
+  if(editId){const i=TXS.findIndex(t=>String(t.id)===String(editId));if(i>=0)TXS[i]={...TXS[i],n,s:sv,k:selCat,p:sub,note,m,ts};toast('Upravené ✓');}
+  else{TXS.push({id:Date.now(),m,n,s:sv,k:selCat,p:sub,note,ts});toast('Uložené ✓');}
+  save();curM=m;editId=null;selCat='';activeF='all';showS('dashboard');
+}
+
+function deleteCurrent(){
+  if(!editId)return;
+  TXS=TXS.filter(t=>String(t.id)!==String(editId));
+  save();editId=null;toast('Vymazané');showS('dashboard');
+}
+
+// MODAL
+function openEditModal(id){
+  const t=TXS.find(x=>String(x.id)===String(id));if(!t)return;
+  mMode='tx';mRecId=null;
+  const bg=document.getElementById('modal-bg');
+  document.getElementById('modal-title').textContent='Upraviť záznam';
+  document.getElementById('m-date-wrap').style.display='block';
+  document.getElementById('m-note-wrap').style.display='block';
+  document.getElementById('m-del-btn').textContent='🗑 Vymazať záznam';
+  mType=t.s<0?'v':'p';mCat=t.k;
+  document.getElementById('m-popis').value=t.n;
+  document.getElementById('m-suma').value=Math.abs(t.s);
+  document.getElementById('m-datum').value=new Date(t.ts).toISOString().split('T')[0];
+  document.getElementById('m-note').value=t.note||'';
+  mSetType(mType);renderMQcats(t.p);
+  bg.classList.add('open');
+  // store editing id
+  bg.dataset.id=id;
+}
+
+function openRecModal(id){
+  mMode='rec';
+  const r=id?REC.find(x=>x.id===id):null;mRecId=id;
+  document.getElementById('modal-title').textContent=r?'Upraviť pravidelný náklad':'Nový pravidelný náklad';
+  document.getElementById('m-date-wrap').style.display='none';
+  document.getElementById('m-note-wrap').style.display='none';
+  document.getElementById('m-del-btn').textContent='🗑 Vymazať';
+  document.getElementById('m-del-btn').style.display=r?'block':'none';
+  mType=r?(r.s<0?'v':'p'):'v';mCat=r?r.k:'';
+  document.getElementById('m-popis').value=r?r.n:'';
+  document.getElementById('m-suma').value=r?Math.abs(r.s):'';
+  mSetType(mType);renderMQcats(r?r.p:'');
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function mSetType(t){mType=t;document.getElementById('m-btn-v').className='type-btn '+(t==='v'?'aneg':'');document.getElementById('m-btn-p').className='type-btn '+(t==='p'?'apos':'');}
+
+function renderMQcats(curSub){
+  document.getElementById('m-qcats').innerHTML=Object.keys(CATS).map(k=>`<button class="qcat ${mCat===k?'sel':''}" onclick="mSelC('${k}')">${CATS[k].icon} ${k}</button>`).join('');
+  const subs=SUBCATS[mCat]||['Rôzne'];
+  const sel=document.getElementById('m-sub');
+  sel.innerHTML=subs.map(s=>`<option ${s===curSub?'selected':''}>${s}</option>`).join('');
+}
+function mSelC(k){mCat=k;const cur=document.getElementById('m-sub').value;renderMQcats(cur);}
+
+function saveModal(){
+  const n=document.getElementById('m-popis').value.trim();
+  const s=parseFloat(document.getElementById('m-suma').value);
+  if(!n||isNaN(s)||s<=0){toast('⚠️ Vyplň popis a sumu');return;}
+  if(!mCat){toast('⚠️ Vyber kategóriu');return;}
+  const sub=document.getElementById('m-sub').value;
+  const sv=mType==='v'?-Math.abs(s):Math.abs(s);
+  if(mMode==='tx'){
+    const id=document.getElementById('modal-bg').dataset.id;
+    const d=document.getElementById('m-datum').value;
+    const note=document.getElementById('m-note').value.trim();
+    const i=TXS.findIndex(x=>String(x.id)===String(id));
+    if(i>=0){const m=d?new Date(d).getMonth():TXS[i].m;const ts=d?new Date(d+'T12:00:00').toISOString():TXS[i].ts;TXS[i]={...TXS[i],n,s:sv,k:mCat,p:sub,note,m,ts};}
+    toast('Upravené ✓');renderTxs();
+  } else {
+    if(mRecId){const i=REC.findIndex(x=>x.id===mRecId);if(i>=0)REC[i]={...REC[i],n,s:sv,k:mCat,p:sub};}
+    else REC.push({id:'r'+Date.now(),n,s:sv,k:mCat,p:sub});
+    toast('Pravidelný náklad uložený ✓');renderRecurring();
+  }
+  save();closeModal();renderDash();
+}
+
+function deleteModal(){
+  if(mMode==='tx'){
+    const id=document.getElementById('modal-bg').dataset.id;
+    TXS=TXS.filter(x=>String(x.id)!==String(id));
+    toast('Vymazané');save();closeModal();renderDash();renderTxs();
+  } else {
+    REC=REC.filter(x=>x.id!==mRecId);
+    toast('Vymazané');save();closeModal();renderRecurring();renderDash();
+  }
+}
+
+function bgClick(e){if(e.target===document.getElementById('modal-bg'))closeModal();}
+function closeModal(){document.getElementById('modal-bg').classList.remove('open');}
+
+function renderRecurring(){
+  const list=document.getElementById('rec-list');
+  if(!REC.length){list.innerHTML='<div style="color:#8e8e93;font-size:13px;text-align:center;padding:20px">Žiadne pravidelné položky</div>';return;}
+  list.innerHTML=REC.map(r=>{
+    const c=CATS[r.k]||{color:'#888',icon:'💰'};
+    return`<div class="rec-item"><div class="tx-icon" style="background:${c.color}22;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0">${c.icon}</div><div class="rec-info"><div class="rec-name">${r.n}</div><div class="rec-meta">${r.k} · ${r.p}</div></div><div class="rec-amt ${r.s<0?'neg':'pos'}">${r.s>0?'+':''}${r.s.toFixed(2)} €</div><div class="rec-actions"><button class="rec-btn edit" onclick="openRecModal('${r.id}')">Upraviť</button><button class="rec-btn del" onclick="quickDelRec('${r.id}')">✕</button></div></div>`;
+  }).join('');
+}
+
+function quickDelRec(id){REC=REC.filter(x=>x.id!==id);save();renderRecurring();toast('Vymazané');}
+
+function renderReport(){
+  document.getElementById('rlbl').textContent=MSK[curM]+' 2026';
+  const txs=mTx(curM);
+  const inc=txs.filter(t=>t.s>0).reduce((a,b)=>a+b.s,0);
+  const exp=txs.filter(t=>t.s<0).reduce((a,b)=>a+b.s,0);
+  const ct={};txs.filter(t=>t.s<0).forEach(t=>{ct[t.k]=(ct[t.k]||0)+Math.abs(t.s);});
+  const sorted=Object.entries(ct).sort((a,b)=>b[1]-a[1]);
+  let h=`<div class="card"><div class="report-title">Súhrn — ${MSK[curM]} 2026</div>`;
+  h+=`<div class="report-row"><span>Príjmy</span><span class="pos">+${inc.toFixed(2)} €</span></div>`;
+  sorted.forEach(([k,v])=>{h+=`<div class="report-row"><span>${k}</span><span class="neg">-${v.toFixed(2)} €</span></div>`;});
+  h+=`<div class="report-row"><span>Bilancia</span><span class="${inc+exp>=0?'pos':'neg'}">${(inc+exp>=0?'+':'')}${(inc+exp).toFixed(2)} €</span></div></div>`;
+  const pt={};txs.filter(t=>t.s<0).forEach(t=>{const key=t.k+' / '+t.p;pt[key]=(pt[key]||0)+Math.abs(t.s);});
+  const ps=Object.entries(pt).sort((a,b)=>b[1]-a[1]);
+  h+=`<div class="card"><div class="report-title">Podkategórie</div>`;
+  ps.forEach(([k,v])=>{h+=`<div class="report-row"><span style="font-size:12px;color:#636366">${k}</span><span>-${v.toFixed(2)} €</span></div>`;});
+  h+='</div>';
+  document.getElementById('report-body').innerHTML=h;
+}
+
+function buildCSV(months){
+  const rows=[['Mesiac','Dátum','Čas','Popis','Suma (€)','Typ','Kategória','Podkategória','Poznámka']];
+  months.forEach(m=>{mTx(m).forEach(t=>{const dt=new Date(t.ts);rows.push([MSK[t.m]+' 2026',dt.toLocaleDateString('sk-SK'),dt.toLocaleTimeString('sk-SK'),t.n,t.s.toFixed(2),t.s<0?'Výdavok':'Príjem',t.k,t.p,t.note||'']);});});
+  return rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+}
+function dlCSV(csv,fn){const b=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=fn;a.click();URL.revokeObjectURL(u);}
+function exportCSV(){dlCSV(buildCSV([curM]),MSK[curM]+'_2026.csv');toast('CSV stiahnuté ✓');}
+function exportAllCSV(){dlCSV(buildCSV([0,1,2,3,4,5,6,7,8,9,10,11].filter(m=>mTx(m).length)),'2026_vsetky.csv');toast('CSV — všetky mesiace ✓');}
+function shareEmail(){window.location.href='mailto:?subject='+encodeURIComponent('Výkaz '+MSK[curM]+' 2026')+'&body='+encodeURIComponent(buildCSV([curM]).substring(0,1500));}
+async function shareNative(){
+  const csv=buildCSV([curM]);const file=new File(['\uFEFF'+csv],MSK[curM]+'_2026.csv',{type:'text/csv'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});toast('Zdieľané ✓');}catch(e){if(e.name!=='AbortError')exportCSV();}}
+  else exportCSV();
+}
+function exportBackup(){
+  const data={txs:TXS,rec:REC,applied:APPLIED,v:2};
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='financie_zaloha_'+new Date().toISOString().split('T')[0]+'.json';a.click();
+  URL.revokeObjectURL(url);toast('Záloha exportovaná ✓');
+}
+
+function importBackup(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      const data=JSON.parse(ev.target.result);
+      if(data.txs&&Array.isArray(data.txs)){
+        TXS=data.txs;
+        if(data.rec&&Array.isArray(data.rec))REC=data.rec;
+        if(data.applied&&Array.isArray(data.applied))APPLIED=data.applied;
+        save();renderDash();toast('Dáta importované ✓ — '+TXS.length+' záznamov');
+      } else {toast('Neplatný súbor zálohy');}
+    }catch(err){toast('Chyba pri importe');}
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+
+function updateDupTabBadge(){
+  const txs=mTx(curM);
+  const dups=findDuplicates(txs);
+  const tab=document.querySelectorAll('.tab')[1];
+  tab.innerHTML=dups.length>0?`📋<br>Záznamy <span style="background:#ff3b30;color:#fff;border-radius:8px;font-size:9px;padding:1px 5px">${dups.length}</span>`:'📋<br>Záznamy';
+}
+
+// ═══════════════════════════════════════════
+// PORTFOLIO
+// ═══════════════════════════════════════════
+
+const PORT_ASSETS = [
+  {id:'gold',   name:'Zlato',       icon:'🥇', unit:'g',   color:'#FFD700', auto:true,  ticker:'GOLD_EUR'},
+  {id:'silver', name:'Striebro',    icon:'🥈', unit:'g',   color:'#C0C0C0', auto:true,  ticker:'SILVER_EUR'},
+  {id:'sp500',  name:'Akcie (S&P)', icon:'📈', unit:'USD', color:'#007aff', auto:true,  ticker:'SP500'},
+  {id:'btc',    name:'Bitcoin',     icon:'₿',  unit:'BTC', color:'#FF9500', auto:true,  ticker:'BTC_EUR'},
+  {id:'crowd',  name:'Crowdfunding',icon:'🤝', unit:'€',   color:'#34c759', auto:false, ticker:null},
+  {id:'trading',name:'Trading',     icon:'💹', unit:'€',   color:'#af52de', auto:false, ticker:null},
+];
+
+// Default settings: initial amount per asset
+const DEFAULT_PORT_SETTINGS = {
+  gold:    {amount:0, startDate:'2026-01'},
+  silver:  {amount:0, startDate:'2026-01'},
+  sp500:   {amount:0, startDate:'2026-01'},
+  btc:     {amount:0, startDate:'2026-01'},
+  crowd:   {amount:0, startDate:'2026-01'},
+  trading: {amount:0, startDate:'2026-01'},
+};
+
+// snapshots: [{date:'2026-03', gold:X, silver:X, sp500:X, btc:X, crowd:X, trading:X, goldPrice:X, silverPrice:X, sp500Price:X, btcPrice:X}]
+let PORT_SETTINGS = (()=>{try{const s=localStorage.getItem('port_settings');if(s)return JSON.parse(s);}catch(e){}return JSON.parse(JSON.stringify(DEFAULT_PORT_SETTINGS));})();
+let PORT_SNAPS    = (()=>{try{const s=localStorage.getItem('port_snaps');if(s)return JSON.parse(s);}catch(e){}return [];})();
+let PORT_PRICES   = {}; // live prices cache
+let portDonutChart=null, portTrendChart=null, portChangeChart=null;
+
+function savePort(){
+  try{
+    localStorage.setItem('port_settings',JSON.stringify(PORT_SETTINGS));
+    localStorage.setItem('port_snaps',JSON.stringify(PORT_SNAPS));
+  }catch(e){}
+}
+
+// ── Live prices via Claude API ───────────────────────────────
+async function fetchLivePrices(){
+  const priceBar = document.getElementById('port-prices');
+  priceBar.innerHTML = PORT_ASSETS.filter(a=>a.auto).map(a=>
+    `<div style="background:#fff;border-radius:10px;padding:6px 10px;font-size:11px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.06)">
+      ${a.icon} <span style="color:#8e8e93">${a.name}</span> <span id="price-${a.id}" style="font-weight:600">…</span>
+    </div>`
+  ).join('');
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:300,
+        tools:[{type:'web_search_20250305',name:'web_search'}],
+        messages:[{role:'user',content:'Give me current prices: gold price per gram in EUR, silver price per gram in EUR, S&P 500 index current value in USD, Bitcoin price in EUR. Respond ONLY with valid JSON, no markdown, no explanation: {"gold_eur_g":number,"silver_eur_g":number,"sp500_usd":number,"btc_eur":number}'}]
+      })
+    });
+    const data = await res.json();
+    // extract text from response
+    const textBlock = data.content && data.content.find(b=>b.type==='text');
+    if(textBlock){
+      const cleaned = textBlock.text.replace(/```json|```/g,'').trim();
+      const prices = JSON.parse(cleaned);
+      PORT_PRICES = prices;
+      if(prices.gold_eur_g)   document.getElementById('price-gold').textContent   = prices.gold_eur_g.toFixed(2)+' €/g';
+      if(prices.silver_eur_g) document.getElementById('price-silver').textContent = prices.silver_eur_g.toFixed(2)+' €/g';
+      if(prices.sp500_usd)    document.getElementById('price-sp500').textContent  = prices.sp500_usd.toFixed(0)+' USD';
+      if(prices.btc_eur)      document.getElementById('price-btc').textContent    = prices.btc_eur.toFixed(0)+' €';
+    }
+  } catch(e) {
+    ['gold','silver','sp500','btc'].forEach(id=>{
+      const el = document.getElementById('price-'+id);
+      if(el) el.textContent='—';
+    });
+  }
+}
+
+// ── Compute current value of a snapshot row ──────────────────
+function snapValue(snap){
+  const g  = (snap.gold||0)   * (snap.goldPrice||PORT_PRICES.gold_eur_g||0);
+  const si = (snap.silver||0) * (snap.silverPrice||PORT_PRICES.silver_eur_g||0);
+  // S&P: stored in USD units × price / EUR rate (approximate 1.08)
+  const sp = (snap.sp500||0)  * (snap.sp500Price||PORT_PRICES.sp500_usd||0) / (snap.eurUsd||1.08);
+  const bt = (snap.btc||0)    * (snap.btcPrice||PORT_PRICES.btc_eur||0);
+  const cr = snap.crowd||0;
+  const tr = snap.trading||0;
+  return {gold:g, silver:si, sp500:sp, btc:bt, crowd:cr, trading:tr, total:g+si+sp+bt+cr+tr};
+}
+
+function latestValues(){
+  if(!PORT_SNAPS.length) return null;
+  const last = PORT_SNAPS[PORT_SNAPS.length-1];
+  return snapValue(last);
+}
+
+function initialValues(){
+  // Compute value of initial amounts at their start prices
+  const first = PORT_SNAPS[0];
+  if(!first) return null;
+  return snapValue(first);
+}
+
+// ── Render portfolio ─────────────────────────────────────────
+function renderPortfolio(){
+  fetchLivePrices();
+  renderPortMetrics();
+  renderPortAssets();
+  renderPortDonut();
+  renderPortTrend();
+  renderPortChange();
+}
+
+function renderPortMetrics(){
+  const cur = latestValues();
+  const ini = initialValues();
+  const el = document.getElementById('port-metrics');
+  if(!cur){
+    el.innerHTML=`<div class="metric" style="grid-column:1/-1;text-align:center;color:#8e8e93;font-size:13px">Zatiaľ žiadne dáta. Pridaj prvý snapshot.</div>`;
+    return;
+  }
+  const gain = ini ? cur.total - ini.total : 0;
+  const gainPct = ini && ini.total ? (gain/ini.total*100) : 0;
+  el.innerHTML=`
+    <div class="metric"><div class="metric-lbl">Celková hodnota</div><div class="metric-val neu">${cur.total.toFixed(0)} €</div></div>
+    <div class="metric"><div class="metric-lbl">Zisk / strata</div><div class="metric-val ${gain>=0?'pos':'neg'}">${gain>=0?'+':''}${gain.toFixed(0)} €</div></div>
+    <div class="metric"><div class="metric-lbl">Výnos</div><div class="metric-val ${gainPct>=0?'pos':'neg'}">${gainPct>=0?'+':''}${gainPct.toFixed(1)} %</div></div>
+    <div class="metric"><div class="metric-lbl">Snapshoty</div><div class="metric-val neu">${PORT_SNAPS.length}</div></div>
+  `;
+}
+
+function renderPortAssets(){
+  const cur = latestValues();
+  const ini = initialValues();
+  const el = document.getElementById('port-assets');
+  if(!cur){el.innerHTML='';return;}
+  el.innerHTML = PORT_ASSETS.map(a=>{
+    const val = cur[a.id]||0;
+    const iniVal = ini?ini[a.id]||0:0;
+    const diff = val - iniVal;
+    const last = PORT_SNAPS.length ? PORT_SNAPS[PORT_SNAPS.length-1] : null;
+    const qty = last ? (last[a.id]||0) : 0;
+    return `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:0.5px solid #e5e5ea">
+      <div style="width:36px;height:36px;border-radius:10px;background:${a.color}22;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">${a.icon}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:14px;font-weight:500">${a.name}</div>
+        <div style="font-size:11px;color:#8e8e93">${qty} ${a.unit}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:14px;font-weight:600">${val.toFixed(0)} €</div>
+        <div style="font-size:11px;color:${diff>=0?'#34c759':'#ff3b30'}">${diff>=0?'+':''}${diff.toFixed(0)} €</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderPortDonut(){
+  if(portDonutChart){portDonutChart.destroy();portDonutChart=null;}
+  const cur = latestValues();
+  if(!cur||cur.total===0) return;
+  const labels=PORT_ASSETS.map(a=>a.name);
+  const data=PORT_ASSETS.map(a=>Math.max(0,cur[a.id]||0));
+  const colors=PORT_ASSETS.map(a=>a.color);
+  portDonutChart=new Chart(document.getElementById('port-donut'),{
+    type:'doughnut',
+    data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:0,hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+c.label+': '+c.parsed.toFixed(0)+' €'}}}}
+  });
+  // legend
+  document.getElementById('port-legend').innerHTML=PORT_ASSETS.map((a,i)=>{
+    const val=Math.max(0,cur[a.id]||0);
+    const pct=cur.total>0?(val/cur.total*100).toFixed(1):0;
+    return`<div style="display:flex;align-items:center;gap:8px"><div style="width:10px;height:10px;border-radius:50%;background:${a.color};flex-shrink:0"></div><span style="font-size:13px;flex:1">${a.icon} ${a.name}</span><span style="font-size:13px;color:#8e8e93">${pct}%</span><span style="font-size:13px;font-weight:500">${val.toFixed(0)} €</span></div>`;
+  }).join('');
+}
+
+function renderPortTrend(){
+  if(portTrendChart){portTrendChart.destroy();portTrendChart=null;}
+  if(PORT_SNAPS.length<1) return;
+  const labels=PORT_SNAPS.map(s=>s.date);
+  portTrendChart=new Chart(document.getElementById('port-trend'),{
+    type:'line',
+    data:{
+      labels,
+      datasets:[{
+        label:'Celková hodnota',
+        data:PORT_SNAPS.map(s=>Math.round(snapValue(s).total)),
+        borderColor:'#007aff',backgroundColor:'rgba(0,122,255,0.08)',
+        fill:true,tension:0.3,pointRadius:4,pointBackgroundColor:'#007aff',borderWidth:2
+      }]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y.toFixed(0)+' €'}}},scales:{x:{grid:{display:false}},y:{ticks:{callback:v=>v+'€'},grid:{color:'rgba(0,0,0,0.05)'}}}}
+  });
+}
+
+function renderPortChange(){
+  if(portChangeChart){portChangeChart.destroy();portChangeChart=null;}
+  if(PORT_SNAPS.length<2) return;
+  const labels=PORT_SNAPS.slice(1).map(s=>s.date);
+  const changes=PORT_SNAPS.slice(1).map((s,i)=>{
+    const cur=snapValue(s).total;
+    const prev=snapValue(PORT_SNAPS[i]).total;
+    return prev>0?+((cur-prev)/prev*100).toFixed(2):0;
+  });
+  portChangeChart=new Chart(document.getElementById('port-change'),{
+    type:'bar',
+    data:{labels,datasets:[{
+      label:'Zmena %',
+      data:changes,
+      backgroundColor:changes.map(v=>v>=0?'#34c759':'#ff3b30'),
+      borderRadius:4
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>(c.parsed.y>=0?'+':'')+c.parsed.y+'%'}}},scales:{x:{grid:{display:false}},y:{ticks:{callback:v=>v+'%'},grid:{color:'rgba(0,0,0,0.05)'}}}}
+  });
+}
+
+// ── Snapshot modal ───────────────────────────────────────────
+function openPortSnapshot(){
+  const now = new Date();
+  const dateStr = now.getFullYear()+'-'+(now.getMonth()+1).toString().padStart(2,'0');
+  document.getElementById('port-snap-date').textContent = 'Mesiac: '+dateStr;
+  document.getElementById('port-snap-modal').dataset.date = dateStr;
+
+  const last = PORT_SNAPS.length ? PORT_SNAPS[PORT_SNAPS.length-1] : null;
+  const fields = PORT_ASSETS.map(a=>{
+    const prev = last ? (last[a.id]||0) : 0;
+    const priceField = a.auto ? `
+      <div class="form-row" style="margin-top:6px">
+        <label>Aktuálna cena (${a.id==='sp500'?'USD':a.id==='btc'?'€/BTC':'€/g'})</label>
+        <input type="number" id="snap-price-${a.id}" step="0.0001" min="0" placeholder="napr. ${a.id==='gold'?'85':a.id==='silver'?'0.95':a.id==='sp500'?'5800':'85000'}" value="${PORT_PRICES[a.id==='gold'?'gold_eur_g':a.id==='silver'?'silver_eur_g':a.id==='sp500'?'sp500_usd':'btc_eur']||''}"/>
+      </div>` : '';
+    return `<div style="background:#f5f5f7;border-radius:10px;padding:10px 12px;margin-bottom:10px">
+      <div style="font-size:14px;font-weight:600;margin-bottom:8px">${a.icon} ${a.name}</div>
+      <div class="form-row" style="margin:0">
+        <label>Množstvo (${a.unit})</label>
+        <input type="number" id="snap-${a.id}" step="0.0001" min="0" value="${prev}"/>
+      </div>
+      ${priceField}
+    </div>`;
+  }).join('');
+
+  // EUR/USD rate field
+  const lastRate = last ? (last.eurUsd||1.08) : 1.08;
+  document.getElementById('port-snap-fields').innerHTML = fields +
+    `<div class="form-row"><label>EUR/USD kurz</label><input type="number" id="snap-eurusd" step="0.001" value="${lastRate}"/></div>`;
+
+  document.getElementById('port-snap-modal').classList.add('open');
+}
+
+function savePortSnapshot(){
+  const date = document.getElementById('port-snap-modal').dataset.date;
+  const snap = {date};
+  PORT_ASSETS.forEach(a=>{
+    snap[a.id] = parseFloat(document.getElementById('snap-'+a.id).value)||0;
+    if(a.auto){
+      const priceEl = document.getElementById('snap-price-'+a.id);
+      if(priceEl) snap[a.id==='gold'?'goldPrice':a.id==='silver'?'silverPrice':a.id==='sp500'?'sp500Price':'btcPrice'] = parseFloat(priceEl.value)||0;
+    }
+  });
+  snap.eurUsd = parseFloat(document.getElementById('snap-eurusd').value)||1.08;
+  // Replace if same date, else push
+  const idx = PORT_SNAPS.findIndex(s=>s.date===date);
+  if(idx>=0) PORT_SNAPS[idx]=snap; else PORT_SNAPS.push(snap);
+  PORT_SNAPS.sort((a,b)=>a.date.localeCompare(b.date));
+  savePort();
+  document.getElementById('port-snap-modal').classList.remove('open');
+  renderPortfolio();
+  toast('Snapshot uložený ✓');
+}
+
+function portBgClick(e){if(e.target===document.getElementById('port-snap-modal'))document.getElementById('port-snap-modal').classList.remove('open');}
+
+// ── Settings modal ───────────────────────────────────────────
+function openPortSettings(){
+  const fields = PORT_ASSETS.map(a=>`
+    <div class="form-row">
+      <label>${a.icon} ${a.name} — počiatočné množstvo (${a.unit})</label>
+      <input type="number" id="set-${a.id}" step="0.0001" min="0" value="${PORT_SETTINGS[a.id]?.amount||0}"/>
+    </div>`).join('');
+  document.getElementById('port-set-fields').innerHTML = fields;
+  document.getElementById('port-set-modal').classList.add('open');
+}
+
+function savePortSettings(){
+  PORT_ASSETS.forEach(a=>{
+    if(!PORT_SETTINGS[a.id]) PORT_SETTINGS[a.id]={amount:0,startDate:'2026-01'};
+    PORT_SETTINGS[a.id].amount = parseFloat(document.getElementById('set-'+a.id).value)||0;
+  });
+  savePort();
+  document.getElementById('port-set-modal').classList.remove('open');
+  renderPortfolio();
+  toast('Nastavenia uložené ✓');
+}
+
+function portSetBgClick(e){if(e.target===document.getElementById('port-set-modal'))document.getElementById('port-set-modal').classList.remove('open');}
+
+checkRec();renderDash();
+</script>
+</body>
+</html>
