@@ -128,6 +128,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
       <div class="sec-title">Mesačný trend</div>
       <div class="chart-wrap"><canvas id="trend"></canvas></div>
     </div>
+    <button class="exp-btn" onclick="showS('report')"><span>Mesačný výkaz</span><span>📤</span></button>
   </div>
 
   <div id="s-transactions" class="screen">
@@ -162,9 +163,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
   <div id="s-recurring" class="screen">
     <div class="card">
       <div class="sec-title">Pravidelné mesačné položky</div>
-      <div style="font-size:12px;color:#8e8e93;margin-bottom:12px">Automaticky sa pridajú 1. každého mesiaca. Klepni na Upraviť pre zmenu.</div>
+      <div style="font-size:12px;color:#8e8e93;margin-bottom:12px">Automaticky sa pridajú pri prvom otvorení appky v novom mesiaci. Klepni na Upraviť pre zmenu.</div>
       <div class="txs" id="rec-list"></div>
       <button class="add-rec-btn" onclick="openRecModal(null)">+ Pridať pravidelný náklad</button>
+      <button class="add-rec-btn" id="rec-fill" onclick="applyRec(curM,curY,false)"></button>
     </div>
     <div class="card">
       <div class="sec-title" style="margin-bottom:10px">Export & zdieľanie</div>
@@ -178,7 +180,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
       <button class="exp-btn" onclick="exportBackup()"><span>Exportovať všetky dáta</span><span>💾</span></button>
       <button class="exp-btn" onclick="document.getElementById('import-input').click()"><span>Importovať dáta (záloha)</span><span>📥</span></button>
       <input type="file" id="import-input" accept=".json" style="display:none" onchange="importBackup(event)">
-      <div style="font-size:11px;color:#8e8e93;margin-top:8px">Exportuj dáta v starej appke → importuj v novej. Prenáša všetky záznamy aj pravidelné náklady.</div>
+      <div style="font-size:11px;color:#8e8e93;margin-top:8px">Exportuj dáta v starej appke → importuj v novej. Prenáša záznamy, pravidelné náklady aj portfólio.</div>
     </div>
   </div>
 
@@ -244,6 +246,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
       <button onclick="savePortSettings()" style="width:100%;padding:14px;border-radius:12px;border:none;background:#007aff;color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px">Uložiť</button>
     </div>
   </div>
+  <div id="s-report" class="screen">
     <div class="month-sel">
       <button onclick="chM(-1);renderReport()">‹</button>
       <span class="month-lbl" id="rlbl"></span>
@@ -290,77 +293,78 @@ const MSK=['Január','Február','Marec','Apríl','Máj','Jún','Júl','August','
 const CATS={'Rodina':{icon:'👨‍👩‍👧',color:'#007aff'},'Osobne':{icon:'🧍',color:'#af52de'},'Práca':{icon:'💼',color:'#34c759'},'Investícia':{icon:'📈',color:'#ff9500'}};
 const SUBCATS={'Rodina':['Strava','Potraviny','Auto','Bývanie','Hobby & Šport','Opatrovateľka','Parkovanie','Poistenie','Darček','Rôzne'],'Osobne':['Strava','Hobby & Šport','Rôzne','Parkovanie','Potraviny','Oblečenie'],'Práca':['Strava','Parkovanie','Rôzne'],'Investícia':['Investícia','Náklad na investíciu','Rôzne']};
 
-const DEFAULT_REC=[
-  {id:'r1',n:'Istina Panónska',s:-311.02,k:'Investícia',p:'Investícia'},
-  {id:'r2',n:'Úrok Panónska',s:-101.54,k:'Investícia',p:'Náklad na investíciu'},
-  {id:'r3',n:'Správca Panónska',s:-173,k:'Investícia',p:'Náklad na investíciu'},
-  {id:'r4',n:'Istina Vienna Gate',s:-352.01,k:'Investícia',p:'Investícia'},
-  {id:'r5',n:'Úrok Vienna Gate',s:-676.84,k:'Investícia',p:'Náklad na investíciu'},
-  {id:'r6',n:'Správca Vienna Gate',s:-300,k:'Investícia',p:'Investícia'},
-  {id:'r7',n:'Invest účet',s:-200,k:'Investícia',p:'Investícia'},
-  {id:'r8',n:'Banka DDS',s:-20,k:'Investícia',p:'Investícia'},
-  {id:'r9',n:'Uniqa životné poistenie',s:-81.94,k:'Rodina',p:'Poistenie'},
-  {id:'r10',n:'Nájom Tatra Finance',s:1180,k:'Investícia',p:'Investícia'},
-  {id:'r11',n:'Otec byt',s:-400,k:'Investícia',p:'Rôzne'},
-  {id:'r12',n:'YouTube',s:-11,k:'Osobne',p:'Rôzne'},
-  {id:'r13',n:'iCloud',s:-3,k:'Osobne',p:'Rôzne'},
-  {id:'r14',n:'Nabíjanie auta',s:-100,k:'Rodina',p:'Auto'},
-];
 
-const RAW=[
-  {m:0,n:'Istina Vienna Gate',s:-396,k:'Investícia',p:'Investícia'},{m:0,n:'Úrok Vienna Gate',s:-632.85,k:'Investícia',p:'Náklad na investíciu'},{m:0,n:'Čistiareň Musto',s:-15,k:'Osobne',p:'Hobby & Šport'},{m:0,n:'Jump Street',s:-33,k:'Rodina',p:'Strava'},{m:0,n:'Nabíjanie auta',s:-100,k:'Rodina',p:'Auto'},{m:0,n:'Zážitkoland',s:-32,k:'Rodina',p:'Hobby & Šport'},{m:0,n:'Káva Keps',s:-5,k:'Práca',p:'Strava'},{m:0,n:'Asta pasta',s:-33.49,k:'Práca',p:'Strava'},{m:0,n:'Suvlaki',s:-38,k:'Rodina',p:'Strava'},{m:0,n:'Jana',s:-50,k:'Rodina',p:'Opatrovateľka'},{m:0,n:'Sauna',s:-50,k:'Osobne',p:'Hobby & Šport'},{m:0,n:'iCloud',s:-3,k:'Osobne',p:'Rôzne'},{m:0,n:'Autobazár moto',s:-8,k:'Osobne',p:'Rôzne'},{m:0,n:'Yeme obed',s:-6,k:'Osobne',p:'Strava'},{m:0,n:'Parkovanie Urban',s:-8,k:'Práca',p:'Parkovanie'},{m:0,n:'Banka poplatok',s:-2.5,k:'Osobne',p:'Rôzne'},{m:0,n:'Parkovanie',s:-0.5,k:'Rodina',p:'Parkovanie'},{m:0,n:'Bolt Food',s:-14,k:'Rodina',p:'Strava'},{m:0,n:'Lidl',s:-29,k:'Rodina',p:'Potraviny'},{m:0,n:"McDonald's káva",s:-2.1,k:'Osobne',p:'Strava'},{m:0,n:'Beija Flor káva',s:-2.8,k:'Práca',p:'Strava'},{m:0,n:'Cisárov pekár',s:-1.2,k:'Rodina',p:'Strava'},{m:0,n:'Giraffe bakery',s:-5.8,k:'Práca',p:'Strava'},{m:0,n:'Parkovanie',s:-1,k:'Práca',p:'Parkovanie'},{m:0,n:'Mod Cafe',s:-4.5,k:'Rodina',p:'Strava'},{m:0,n:'Uniqa životné poistenie',s:-81.94,k:'Rodina',p:'Poistenie'},{m:0,n:'Otec byt',s:-400,k:'Investícia',p:'Rôzne'},{m:0,n:'Tout káva',s:-2.2,k:'Rodina',p:'Strava'},{m:0,n:'Kútik Legia',s:-8.5,k:'Rodina',p:'Hobby & Šport'},
-  {m:1,n:'Výplata',s:4000,k:'Práca',p:'Rôzne'},{m:1,n:'Nájom Tatra Finance',s:1180,k:'Investícia',p:'Investícia'},{m:1,n:'Istina Panónska',s:-311.02,k:'Investícia',p:'Investícia'},{m:1,n:'Úrok Panónska',s:-101.54,k:'Investícia',p:'Náklad na investíciu'},{m:1,n:'Istina Vienna Gate',s:-352.01,k:'Investícia',p:'Investícia'},{m:1,n:'Úrok Vienna Gate',s:-676.84,k:'Investícia',p:'Náklad na investíciu'},{m:1,n:'Správca Panónska',s:-173,k:'Investícia',p:'Náklad na investíciu'},{m:1,n:'Správca Vienna Gate',s:-300,k:'Investícia',p:'Investícia'},{m:1,n:'Invest účet',s:-200,k:'Investícia',p:'Investícia'},{m:1,n:'Banka DDS',s:-20,k:'Investícia',p:'Investícia'},{m:1,n:'Prenájom Marec Amalca',s:-910,k:'Rodina',p:'Bývanie'},{m:1,n:'Trng',s:-100,k:'Osobne',p:'Hobby & Šport'},{m:1,n:'ZSE Panónska',s:-75,k:'Rodina',p:'Bývanie'},{m:1,n:'YouTube',s:-11,k:'Osobne',p:'Rôzne'},{m:1,n:'iCloud',s:-3,k:'Osobne',p:'Rôzne'},{m:1,n:'Nabíjanie auta',s:-100,k:'Rodina',p:'Auto'},{m:1,n:'Pneuservis',s:-20,k:'Rodina',p:'Auto'},{m:1,n:'Obed Noodle',s:-10,k:'Osobne',p:'Strava'},{m:1,n:'Kaucia Vienna Gate Amalca',s:-1700,k:'Rodina',p:'Bývanie'},{m:1,n:'Nájom Vienna Gate Amalca',s:-733.95,k:'Rodina',p:'Bývanie'},{m:1,n:'Kaucia garáž VG Amalca',s:-147.6,k:'Rodina',p:'Bývanie'},{m:1,n:'Nájom garáž Amalca',s:-60.64,k:'Rodina',p:'Bývanie'},{m:1,n:'Parkovacia karta VG Amalca',s:-12.3,k:'Rodina',p:'Bývanie'},{m:1,n:'Duplikát kľúča VG',s:-8,k:'Rodina',p:'Bývanie'},{m:1,n:'Burger pri sťahovaní',s:-40,k:'Rodina',p:'Strava'},{m:1,n:'Jana',s:-10,k:'Rodina',p:'Opatrovateľka'},{m:1,n:'Parkovanie VG',s:-2.5,k:'Osobne',p:'Parkovanie'},{m:1,n:'Yeme obed',s:-12,k:'Osobne',p:'Strava'},{m:1,n:'Brew bar cafe',s:-2,k:'Osobne',p:'Strava'},{m:1,n:'Tesco',s:-3.1,k:'Rodina',p:'Potraviny'},{m:1,n:'Tesco',s:-7.8,k:'Rodina',p:'Potraviny'},{m:1,n:'Bazoš Top',s:-2,k:'Osobne',p:'Rôzne'},{m:1,n:'Hanoi Garden',s:-8,k:'Osobne',p:'Strava'},{m:1,n:'Masáž',s:-45,k:'Osobne',p:'Hobby & Šport'},{m:1,n:'Sťahovanie trezoru',s:-150,k:'Rodina',p:'Bývanie'},{m:1,n:'Lopárik obed',s:-20,k:'Osobne',p:'Strava'},{m:1,n:'Obed Fresh',s:-30,k:'Práca',p:'Strava'},{m:1,n:'Kvety',s:-50,k:'Rodina',p:'Darček'},{m:1,n:'Barber',s:-30,k:'Osobne',p:'Hobby & Šport'},{m:1,n:'Parkovanie',s:-2,k:'Rodina',p:'Parkovanie'},{m:1,n:'Steakhouse',s:-110,k:'Rodina',p:'Strava'},{m:1,n:'Tout',s:-4,k:'Rodina',p:'Strava'},{m:1,n:'Block Dock',s:-19,k:'Rodina',p:'Hobby & Šport'},{m:1,n:'DaCono',s:-33,k:'Práca',p:'Strava'},{m:1,n:'Lyapis',s:-140,k:'Rodina',p:'Hobby & Šport'},{m:1,n:'Parkovanie Lyapis',s:-5,k:'Rodina',p:'Parkovanie'},{m:1,n:'Bolt Jana',s:-6,k:'Rodina',p:'Opatrovateľka'},{m:1,n:'Voda',s:-20,k:'Rodina',p:'Potraviny'},{m:1,n:'Kaviareň',s:-4,k:'Osobne',p:'Strava'},{m:1,n:'Odpadkový kôš',s:-20,k:'Rodina',p:'Bývanie'},{m:1,n:'Kaucia Vasyl',s:950,k:'Investícia',p:'Investícia'},{m:1,n:'Nájom Vasyl február',s:241,k:'Investícia',p:'Investícia'},{m:1,n:'Nájom Vasyl marec',s:950,k:'Investícia',p:'Investícia'},{m:1,n:'Vitamín C',s:-17,k:'Rodina',p:'Hobby & Šport'},{m:1,n:'Parkovanie',s:-1,k:'Rodina',p:'Parkovanie'},{m:1,n:'Mc cafe káva',s:-2.1,k:'Osobne',p:'Strava'},{m:1,n:'Autobazár',s:-8,k:'Osobne',p:'Rôzne'},{m:1,n:'Lidl',s:-28,k:'Rodina',p:'Potraviny'},{m:1,n:'Plaváreň',s:-8.5,k:'Rodina',p:'Hobby & Šport'},{m:1,n:'Uniqa životné poistenie',s:-81.94,k:'Rodina',p:'Poistenie'},{m:1,n:'Otec byt',s:-400,k:'Investícia',p:'Rôzne'},{m:1,n:'Obed',s:-35,k:'Práca',p:'Strava'},{m:1,n:'Káva',s:-4,k:'Práca',p:'Strava'},{m:1,n:'Pampers',s:-32,k:'Rodina',p:'Rôzne'},{m:1,n:'Opatrovateľka',s:-10,k:'Rodina',p:'Opatrovateľka'},{m:1,n:'Tesco',s:-14,k:'Rodina',p:'Potraviny'},
-  {m:2,n:'Výplata',s:4000,k:'Práca',p:'Rôzne'},{m:2,n:'Nájom Tatra Finance',s:1180,k:'Investícia',p:'Investícia'},{m:2,n:'Nájom Vasyl marec',s:950,k:'Investícia',p:'Investícia'},{m:2,n:'Istina Panónska',s:-311.02,k:'Investícia',p:'Investícia'},{m:2,n:'Úrok Panónska',s:-101.54,k:'Investícia',p:'Náklad na investíciu'},{m:2,n:'Správca Panónska',s:-173,k:'Investícia',p:'Náklad na investíciu'},{m:2,n:'Istina Vienna Gate',s:-352.01,k:'Investícia',p:'Investícia'},{m:2,n:'Úrok Vienna Gate',s:-676.84,k:'Investícia',p:'Náklad na investíciu'},{m:2,n:'Správca Vienna Gate',s:-300,k:'Investícia',p:'Investícia'},{m:2,n:'Invest účet',s:-200,k:'Investícia',p:'Investícia'},{m:2,n:'Banka DDS',s:-20,k:'Investícia',p:'Investícia'},{m:2,n:'Prenájom VG Amalca',s:-910,k:'Rodina',p:'Bývanie'},{m:2,n:'Nabíjanie auta',s:-100,k:'Rodina',p:'Auto'},{m:2,n:'Uniqa životné poistenie',s:-81.94,k:'Rodina',p:'Poistenie'},{m:2,n:'Trng Box',s:-100,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'YouTube',s:-11,k:'Osobne',p:'Rôzne'},{m:2,n:'iCloud',s:-3,k:'Osobne',p:'Rôzne'},{m:2,n:'Voda',s:-20,k:'Rodina',p:'Potraviny'},{m:2,n:'Keps',s:-6,k:'Rodina',p:'Strava'},{m:2,n:'Parkovanie',s:-0.5,k:'Rodina',p:'Parkovanie'},{m:2,n:'Shotgun sedačka',s:-100,k:'Rodina',p:'Hobby & Šport'},{m:2,n:'Zápas poplatok',s:-20,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Tesco',s:-31,k:'Rodina',p:'Potraviny'},{m:2,n:'Saunia predplatné',s:-46,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Autoumyváreň',s:-4,k:'Rodina',p:'Auto'},{m:2,n:'Káva Reding Tower',s:-5,k:'Práca',p:'Strava'},{m:2,n:'Parkovanie',s:-2.5,k:'Práca',p:'Parkovanie'},{m:2,n:'Vitamíny',s:-24,k:'Rodina',p:'Hobby & Šport'},{m:2,n:'Parkovacia karta VG #2',s:-12,k:'Rodina',p:'Auto'},{m:2,n:'Pekné',s:-16.45,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Sauna Košariská',s:-60,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Parkovanie',s:-1,k:'Práca',p:'Parkovanie'},{m:2,n:'Minerálka',s:-1.1,k:'Osobne',p:'Potraviny'},{m:2,n:'Asta pasta',s:-29,k:'Práca',p:'Strava'},{m:2,n:'Taxi',s:-6.5,k:'Osobne',p:'Rôzne'},{m:2,n:'Kaufland',s:-41,k:'Rodina',p:'Potraviny'},{m:2,n:'Trng',s:-10,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Kvety',s:-32,k:'Rodina',p:'Darček'},{m:2,n:'Pan králiček',s:-8,k:'Osobne',p:'Strava'},{m:2,n:'Pan králiček',s:-3,k:'Osobne',p:'Strava'},{m:2,n:'Letisko parkovanie',s:-6,k:'Rodina',p:'Parkovanie'},{m:2,n:'Masáž',s:-45,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Autoumyváreň',s:-2,k:'Rodina',p:'Auto'},{m:2,n:'Kaufland',s:-82,k:'Rodina',p:'Potraviny'},{m:2,n:'Parkovanie spot',s:-3,k:'Práca',p:'Parkovanie'},{m:2,n:'Lepiaca sada pneu bike',s:-5,k:'Rodina',p:'Hobby & Šport'},{m:2,n:'Parkovanie',s:-2,k:'Rodina',p:'Parkovanie'},{m:2,n:'Taxi Jana',s:-5,k:'Rodina',p:'Opatrovateľka'},{m:2,n:'Izonotic',s:-2.5,k:'Osobne',p:'Potraviny'},{m:2,n:'Parkovanie',s:-1,k:'Práca',p:'Parkovanie'},{m:2,n:'Sports Direct',s:-30,k:'Osobne',p:'Oblečenie'},{m:2,n:'Konn káva',s:-2.6,k:'Osobne',p:'Strava'},{m:2,n:'Káva s mamou',s:-5,k:'Osobne',p:'Strava'},{m:2,n:'Dúchi mame darček',s:-26,k:'Rodina',p:'Darček'},{m:2,n:'Roxor',s:-50,k:'Rodina',p:'Strava'},{m:2,n:'Keps',s:-3,k:'Osobne',p:'Strava'},{m:2,n:'Artur',s:-11,k:'Rodina',p:'Strava'},{m:2,n:'Parkovanie',s:-3,k:'Rodina',p:'Parkovanie'},{m:2,n:'Parkovanie',s:-2,k:'Práca',p:'Parkovanie'},{m:2,n:'Warzone záznam',s:-8,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Papa Turkish',s:-7.7,k:'Osobne',p:'Strava'},{m:2,n:'Trng',s:-40,k:'Osobne',p:'Hobby & Šport'},{m:2,n:'Inzerát moto',s:-8,k:'Osobne',p:'Rôzne'},{m:2,n:'Kebab',s:-10,k:'Osobne',p:'Strava'},{m:2,n:'Zara',s:-52,k:'Osobne',p:'Oblečenie'},{m:2,n:'Kaufland',s:-45,k:'Rodina',p:'Potraviny'},{m:2,n:'Poistka apartmánu Vienna Gate',s:-249,k:'Investícia',p:'Náklad na investíciu'},{m:2,n:'Muzuri',s:-5,k:'Osobne',p:'Strava'},{m:2,n:'Investície trading',s:-4000,k:'Investícia',p:'Investícia'},
-];
+// --- Roky: každý záznam má rok (y) a mesiac (m). Starším záznamom sa rok doplní z ich dátumu (ts).
+const NOW0=new Date();
+const ymNum=(y,m)=>y*12+m;
+function withYears(arr){
+  const now=new Date(),nowN=ymNum(now.getFullYear(),now.getMonth());
+  return arr.map(t=>{
+    if(Number.isInteger(t.y))return t;
+    const dt=new Date(t.ts);
+    if(isNaN(dt))return{...t,y:2026};
+    let y=dt.getFullYear();const tm=dt.getMonth();
+    if(t.m===11&&tm===0)y--; else if(t.m===0&&tm===11)y++;
+    // pravidelné pridané ručne do staršieho mesiaca dostali v starej verzii aktuálny rok
+    if(y>2026&&ymNum(y,t.m)>nowN&&(t.note||'').includes('pravidelný'))y--;
+    return{...t,y};
+  });
+}
+function load(k,d){try{const s=localStorage.getItem(k);if(s)return JSON.parse(s);}catch(e){}return d;}
+let TXS=load('fin_v6',[]);
+let REC=load('fin_rec2',[]);
+let APPLIED=load('fin_app2',[]);
+if(TXS.some(t=>!Number.isInteger(t.y))){
+  try{if(!localStorage.getItem('fin_v6_pred_opravou'))localStorage.setItem('fin_v6_pred_opravou',JSON.stringify(TXS));}catch(e){}
+  TXS=withYears(TXS);
+  try{localStorage.setItem('fin_v6',JSON.stringify(TXS));}catch(e){}
+}
 
-function initD(arr){return arr.map((t,i)=>({...t,id:t.id||(Date.now()+i),ts:t.ts||new Date(2026,t.m,15).toISOString(),note:t.note||''}));}
-let TXS=(()=>{try{const s=localStorage.getItem('fin_v6');if(s)return JSON.parse(s);}catch(e){}return initD(RAW);})();
-let REC=(()=>{try{const s=localStorage.getItem('fin_rec2');if(s)return JSON.parse(s);}catch(e){}return DEFAULT_REC;})();
-let APPLIED=(()=>{try{const s=localStorage.getItem('fin_app2');if(s)return JSON.parse(s);}catch(e){}return [];})();
+function save(){try{localStorage.setItem('fin_v6',JSON.stringify(TXS));localStorage.setItem('fin_rec2',JSON.stringify(REC));localStorage.setItem('fin_app2',JSON.stringify(APPLIED));}catch(e){setTimeout(()=>toast('⚠️ Nepodarilo sa uložiť dáta'),0);}}
 
-function save(){try{localStorage.setItem('fin_v6',JSON.stringify(TXS));localStorage.setItem('fin_rec2',JSON.stringify(REC));localStorage.setItem('fin_app2',JSON.stringify(APPLIED));}catch(e){}}
-
-let curM=2,activeF='all',entryT='v',selCat='',editId=null;
+let curM=NOW0.getMonth(),curY=NOW0.getFullYear(),activeF='all',entryT='v',selCat='',editId=null;
 let mMode='tx',mRecId=null,mType='v',mCat='';
 let dChart=null,tChart=null;
 
-function mTx(m){return TXS.filter(t=>t.m===m);}
+function mTx(m,y=curY){return TXS.filter(t=>t.m===m&&t.y===y);}
+function monthLbl(m=curM,y=curY){return MSK[m]+' '+y;}
+function monthsWithData(){return [...new Set(TXS.map(t=>ymNum(t.y,t.m)))].sort((a,b)=>a-b).map(n=>({m:n%12,y:Math.floor(n/12)}));}
+function dateStr(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 
 function checkRec(){
-  const now=new Date();
-  const key=now.getFullYear()+'-'+now.getMonth();
-  if(now.getDate()===1&&!APPLIED.includes(key)){applyRec(now.getMonth(),true);}
+  const now=new Date(),m=now.getMonth(),y=now.getFullYear();
+  if(REC.length&&!APPLIED.includes(y+'-'+m))applyRec(m,y,true);
 }
 
-function applyRec(month,auto){
-  const now=new Date();
-  REC.forEach(r=>{TXS.push({id:Date.now()+Math.random(),m:month,n:r.n,s:r.s,k:r.k,p:r.p,note:'🔁 pravidelný',ts:new Date(now.getFullYear(),month,1,8,0).toISOString()});});
-  const key=now.getFullYear()+'-'+month;
+function missingRec(m,y){
+  const names=new Set(mTx(m,y).map(t=>t.n.trim().toLowerCase()));
+  return REC.filter(r=>!names.has(r.n.trim().toLowerCase()));
+}
+
+function applyRec(month,year,auto){
+  const add=missingRec(month,year);
+  add.forEach((r,i)=>{TXS.push({id:Date.now()+Math.random()+i,m:month,y:year,n:r.n,s:r.s,k:r.k,p:r.p,note:'🔁 pravidelný',ts:new Date(year,month,1,8,0).toISOString()});});
+  const key=year+'-'+month;
   if(!APPLIED.includes(key))APPLIED.push(key);
-  save();if(!auto)toast('Pravidelné náklady pridané ✓');
-  renderDash();renderRecBanner();
+  save();
+  if(!auto)toast(add.length?'Pridané pravidelné položky: '+add.length+' ✓':'Nič nechýba ✓');
+  renderDash();
 }
 
-function recAlreadyInMonth(month){
-  // Check if recurring items are already present in this month's data
-  if(!REC.length) return true;
-  const txs=mTx(month);
-  const recNames=new Set(REC.map(r=>r.n.trim().toLowerCase()));
-  return txs.some(t=>recNames.has(t.n.trim().toLowerCase()));
-}
+function recAlreadyInMonth(month,year){return !REC.length||missingRec(month,year).length<REC.length;}
 
 function renderRecBanner(){
   const wrap=document.getElementById('rec-banner-wrap');
-  if(recAlreadyInMonth(curM)||!REC.length){wrap.innerHTML='';return;}
+  if(recAlreadyInMonth(curM,curY)||!REC.length){wrap.innerHTML='';return;}
   const tot=REC.filter(r=>r.s<0).reduce((a,b)=>a+b.s,0);
-  wrap.innerHTML=`<div class="rec-banner"><div class="rec-banner-text">🔁 Pravidelné položky pre ${MSK[curM]} nie sú pridané<br><small style="font-weight:400">${REC.length} položiek · ${Math.abs(tot).toFixed(0)} € výdavkov</small></div><button class="rec-apply-btn" onclick="applyRec(${curM},false)">Pridať teraz</button></div>`;
+  wrap.innerHTML=`<div class="rec-banner"><div class="rec-banner-text">🔁 Pravidelné položky pre ${monthLbl()} nie sú pridané<br><small style="font-weight:400">${REC.length} položiek · ${Math.abs(tot).toFixed(0)} € výdavkov</small></div><button class="rec-apply-btn" onclick="applyRec(${curM},${curY},false)">Pridať teraz</button></div>`;
 }
 
 function showS(s){
   document.querySelectorAll('.screen').forEach(e=>e.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(e=>e.classList.remove('active'));
   document.getElementById('s-'+s).classList.add('active');
-  ['dashboard','transactions','add','recurring','portfolio'].forEach((n,i)=>{if(n===s)document.querySelectorAll('.tab')[i].classList.add('active');});
+  ['dashboard','transactions','add','recurring','portfolio'].forEach((n,i)=>{if(n===(s==='report'?'dashboard':s))document.querySelectorAll('.tab')[i].classList.add('active');});
   if(s==='dashboard')renderDash();
   if(s==='transactions')renderTxs();
   if(s==='report')renderReport();
@@ -368,10 +372,10 @@ function showS(s){
   if(s==='portfolio'){renderPortfolio();}
 }
 
-function chM(d){curM=Math.max(0,Math.min(11,curM+d));renderDash();document.getElementById('rlbl').textContent=MSK[curM]+' 2026';}
+function chM(d){const n=ymNum(curY,curM)+d;curY=Math.floor(n/12);curM=n%12;activeF='all';renderDash();}
 
 function renderDash(){
-  document.getElementById('mlbl').textContent=MSK[curM]+' 2026';
+  document.getElementById('mlbl').textContent=monthLbl();
   const txs=mTx(curM);
   const inc=txs.filter(t=>t.s>0).reduce((a,b)=>a+b.s,0);
   const exp=txs.filter(t=>t.s<0).reduce((a,b)=>a+b.s,0);
@@ -396,8 +400,8 @@ function renderDonut(sorted){
 
 function renderTrend(){
   if(tChart){tChart.destroy();tChart=null;}
-  const all=[0,1,2,3,4,5,6,7,8,9,10,11].filter(m=>mTx(m).length>0).slice(-4);
-  tChart=new Chart(document.getElementById('trend'),{type:'bar',data:{labels:all.map(m=>MSK[m].substring(0,3)),datasets:[{label:'Príjmy',data:all.map(m=>mTx(m).filter(t=>t.s>0).reduce((a,b)=>a+b.s,0)),backgroundColor:'#34c759',borderRadius:4},{label:'Výdavky',data:all.map(m=>Math.abs(mTx(m).filter(t=>t.s<0).reduce((a,b)=>a+b.s,0))),backgroundColor:'#ff3b30',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{callback:v=>v+'€'}}}}});
+  const all=monthsWithData().slice(-4);
+  tChart=new Chart(document.getElementById('trend'),{type:'bar',data:{labels:all.map(({m,y})=>MSK[m].substring(0,3)+' '+y),datasets:[{label:'Príjmy',data:all.map(({m,y})=>mTx(m,y).filter(t=>t.s>0).reduce((a,b)=>a+b.s,0)),backgroundColor:'#34c759',borderRadius:4},{label:'Výdavky',data:all.map(({m,y})=>Math.abs(mTx(m,y).filter(t=>t.s<0).reduce((a,b)=>a+b.s,0))),backgroundColor:'#ff3b30',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{callback:v=>v+'€'}}}}});
 }
 
 function findDuplicates(txs){
@@ -421,7 +425,7 @@ function renderDupBanner(){
   dups.forEach((group)=>{
     const c=CATS[group[0].k]||{color:'#888',icon:'💰'};
     html+=`<div class="dup-group">`;
-    html+=`<div class="dup-group-label">${c.icon} ${group[0].n} · ${group[0].s.toFixed(2)} € · ${MSK[group[0].m]}</div>`;
+    html+=`<div class="dup-group-label">${c.icon} ${group[0].n} · ${group[0].s.toFixed(2)} € · ${monthLbl(group[0].m,group[0].y)}</div>`;
     group.forEach(t=>{
       const dt=new Date(t.ts);
       const ds=dt.getDate()+'.'+(dt.getMonth()+1)+'. '+dt.getHours().toString().padStart(2,'0')+':'+dt.getMinutes().toString().padStart(2,'0');
@@ -458,7 +462,7 @@ function renderTxs(){
   const cats=['all',...new Set(txs.map(t=>t.k))];
   document.getElementById('frow').innerHTML=cats.map(c=>`<button class="fbtn ${activeF===c?'active':''}" onclick="setF('${c}')">${c==='all'?'Všetky':c}</button>`).join('');
   const fil=activeF==='all'?txs:txs.filter(t=>t.k===activeF);
-  document.getElementById('txlbl').textContent=fil.length+' položiek — '+MSK[curM];
+  document.getElementById('txlbl').textContent=fil.length+' položiek — '+monthLbl();
 
   // Find duplicate IDs
   const allDups=findDuplicates(txs);
@@ -500,7 +504,7 @@ function openAdd(){
   document.getElementById('f-popis').value='';
   document.getElementById('f-suma').value='';
   document.getElementById('f-note').value='';
-  document.getElementById('f-datum').value=new Date().toISOString().split('T')[0];
+  document.getElementById('f-datum').value=dateStr(new Date());
   document.getElementById('btn-v').className='type-btn aneg';
   document.getElementById('btn-p').className='type-btn';
   document.getElementById('f-del-btn').style.display='none';
@@ -527,13 +531,14 @@ function saveTx(){
   if(!n||isNaN(s)||s<=0){toast('⚠️ Vyplň popis a sumu');return;}
   if(!selCat){toast('⚠️ Vyber kategóriu');return;}
   const sub=document.getElementById('f-sub').value;
-  const m=new Date(d).getMonth();
+  if(!d){toast('⚠️ Vyplň dátum');return;}
+  const y=+d.slice(0,4),m=+d.slice(5,7)-1;
   const now=new Date();
   const ts=new Date(d+'T'+now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':00').toISOString();
   const sv=entryT==='v'?-Math.abs(s):Math.abs(s);
-  if(editId){const i=TXS.findIndex(t=>String(t.id)===String(editId));if(i>=0)TXS[i]={...TXS[i],n,s:sv,k:selCat,p:sub,note,m,ts};toast('Upravené ✓');}
-  else{TXS.push({id:Date.now(),m,n,s:sv,k:selCat,p:sub,note,ts});toast('Uložené ✓');}
-  save();curM=m;editId=null;selCat='';activeF='all';showS('dashboard');
+  if(editId){const i=TXS.findIndex(t=>String(t.id)===String(editId));if(i>=0)TXS[i]={...TXS[i],n,s:sv,k:selCat,p:sub,note,m,y,ts};toast('Upravené ✓');}
+  else{TXS.push({id:Date.now(),m,y,n,s:sv,k:selCat,p:sub,note,ts});toast('Uložené ✓');}
+  save();curM=m;curY=y;editId=null;selCat='';activeF='all';showS('dashboard');
 }
 
 function deleteCurrent(){
@@ -554,7 +559,7 @@ function openEditModal(id){
   mType=t.s<0?'v':'p';mCat=t.k;
   document.getElementById('m-popis').value=t.n;
   document.getElementById('m-suma').value=Math.abs(t.s);
-  document.getElementById('m-datum').value=new Date(t.ts).toISOString().split('T')[0];
+  document.getElementById('m-datum').value=dateStr(new Date(t.ts));
   document.getElementById('m-note').value=t.note||'';
   mSetType(mType);renderMQcats(t.p);
   bg.classList.add('open');
@@ -599,7 +604,7 @@ function saveModal(){
     const d=document.getElementById('m-datum').value;
     const note=document.getElementById('m-note').value.trim();
     const i=TXS.findIndex(x=>String(x.id)===String(id));
-    if(i>=0){const m=d?new Date(d).getMonth():TXS[i].m;const ts=d?new Date(d+'T12:00:00').toISOString():TXS[i].ts;TXS[i]={...TXS[i],n,s:sv,k:mCat,p:sub,note,m,ts};}
+    if(i>=0){let{m,y,ts}=TXS[i];if(d&&d!==dateStr(new Date(ts))){y=+d.slice(0,4);m=+d.slice(5,7)-1;ts=new Date(d+'T12:00:00').toISOString();}TXS[i]={...TXS[i],n,s:sv,k:mCat,p:sub,note,m,y,ts};}
     toast('Upravené ✓');renderTxs();
   } else {
     if(mRecId){const i=REC.findIndex(x=>x.id===mRecId);if(i>=0)REC[i]={...REC[i],n,s:sv,k:mCat,p:sub};}
@@ -624,6 +629,7 @@ function bgClick(e){if(e.target===document.getElementById('modal-bg'))closeModal
 function closeModal(){document.getElementById('modal-bg').classList.remove('open');}
 
 function renderRecurring(){
+  document.getElementById('rec-fill').textContent='Doplniť chýbajúce do: '+monthLbl();
   const list=document.getElementById('rec-list');
   if(!REC.length){list.innerHTML='<div style="color:#8e8e93;font-size:13px;text-align:center;padding:20px">Žiadne pravidelné položky</div>';return;}
   list.innerHTML=REC.map(r=>{
@@ -635,13 +641,13 @@ function renderRecurring(){
 function quickDelRec(id){REC=REC.filter(x=>x.id!==id);save();renderRecurring();toast('Vymazané');}
 
 function renderReport(){
-  document.getElementById('rlbl').textContent=MSK[curM]+' 2026';
+  document.getElementById('rlbl').textContent=monthLbl();
   const txs=mTx(curM);
   const inc=txs.filter(t=>t.s>0).reduce((a,b)=>a+b.s,0);
   const exp=txs.filter(t=>t.s<0).reduce((a,b)=>a+b.s,0);
   const ct={};txs.filter(t=>t.s<0).forEach(t=>{ct[t.k]=(ct[t.k]||0)+Math.abs(t.s);});
   const sorted=Object.entries(ct).sort((a,b)=>b[1]-a[1]);
-  let h=`<div class="card"><div class="report-title">Súhrn — ${MSK[curM]} 2026</div>`;
+  let h=`<div class="card"><div class="report-title">Súhrn — ${monthLbl()}</div>`;
   h+=`<div class="report-row"><span>Príjmy</span><span class="pos">+${inc.toFixed(2)} €</span></div>`;
   sorted.forEach(([k,v])=>{h+=`<div class="report-row"><span>${k}</span><span class="neg">-${v.toFixed(2)} €</span></div>`;});
   h+=`<div class="report-row"><span>Bilancia</span><span class="${inc+exp>=0?'pos':'neg'}">${(inc+exp>=0?'+':'')}${(inc+exp).toFixed(2)} €</span></div></div>`;
@@ -655,23 +661,23 @@ function renderReport(){
 
 function buildCSV(months){
   const rows=[['Mesiac','Dátum','Čas','Popis','Suma (€)','Typ','Kategória','Podkategória','Poznámka']];
-  months.forEach(m=>{mTx(m).forEach(t=>{const dt=new Date(t.ts);rows.push([MSK[t.m]+' 2026',dt.toLocaleDateString('sk-SK'),dt.toLocaleTimeString('sk-SK'),t.n,t.s.toFixed(2),t.s<0?'Výdavok':'Príjem',t.k,t.p,t.note||'']);});});
+  months.forEach(({m,y})=>{mTx(m,y).forEach(t=>{const dt=new Date(t.ts);rows.push([monthLbl(t.m,t.y),dt.toLocaleDateString('sk-SK'),dt.toLocaleTimeString('sk-SK'),t.n,t.s.toFixed(2),t.s<0?'Výdavok':'Príjem',t.k,t.p,t.note||'']);});});
   return rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
 }
 function dlCSV(csv,fn){const b=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=fn;a.click();URL.revokeObjectURL(u);}
-function exportCSV(){dlCSV(buildCSV([curM]),MSK[curM]+'_2026.csv');toast('CSV stiahnuté ✓');}
-function exportAllCSV(){dlCSV(buildCSV([0,1,2,3,4,5,6,7,8,9,10,11].filter(m=>mTx(m).length)),'2026_vsetky.csv');toast('CSV — všetky mesiace ✓');}
-function shareEmail(){window.location.href='mailto:?subject='+encodeURIComponent('Výkaz '+MSK[curM]+' 2026')+'&body='+encodeURIComponent(buildCSV([curM]).substring(0,1500));}
+function exportCSV(){dlCSV(buildCSV([{m:curM,y:curY}]),MSK[curM]+'_'+curY+'.csv');toast('CSV stiahnuté ✓');}
+function exportAllCSV(){dlCSV(buildCSV(monthsWithData()),'financie_vsetky_mesiace.csv');toast('CSV — všetky mesiace ✓');}
+function shareEmail(){window.location.href='mailto:?subject='+encodeURIComponent('Výkaz '+monthLbl())+'&body='+encodeURIComponent(buildCSV([{m:curM,y:curY}]).substring(0,1500));}
 async function shareNative(){
-  const csv=buildCSV([curM]);const file=new File(['\uFEFF'+csv],MSK[curM]+'_2026.csv',{type:'text/csv'});
+  const csv=buildCSV([{m:curM,y:curY}]);const file=new File(['\uFEFF'+csv],MSK[curM]+'_'+curY+'.csv',{type:'text/csv'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});toast('Zdieľané ✓');}catch(e){if(e.name!=='AbortError')exportCSV();}}
   else exportCSV();
 }
 function exportBackup(){
-  const data={txs:TXS,rec:REC,applied:APPLIED,v:2};
+  const data={txs:TXS,rec:REC,applied:APPLIED,portSettings:PORT_SETTINGS,portSnaps:PORT_SNAPS,v:3};
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');a.href=url;a.download='financie_zaloha_'+new Date().toISOString().split('T')[0]+'.json';a.click();
+  const a=document.createElement('a');a.href=url;a.download='financie_zaloha_'+dateStr(new Date())+'.json';a.click();
   URL.revokeObjectURL(url);toast('Záloha exportovaná ✓');
 }
 
@@ -682,10 +688,12 @@ function importBackup(e){
     try{
       const data=JSON.parse(ev.target.result);
       if(data.txs&&Array.isArray(data.txs)){
-        TXS=data.txs;
+        TXS=withYears(data.txs);
         if(data.rec&&Array.isArray(data.rec))REC=data.rec;
         if(data.applied&&Array.isArray(data.applied))APPLIED=data.applied;
-        save();renderDash();toast('Dáta importované ✓ — '+TXS.length+' záznamov');
+        if(data.portSettings)PORT_SETTINGS=data.portSettings;
+        if(Array.isArray(data.portSnaps))PORT_SNAPS=data.portSnaps;
+        save();savePort();checkRec();renderDash();renderRecurring();toast('Dáta importované ✓ — '+TXS.length+' záznamov');
       } else {toast('Neplatný súbor zálohy');}
     }catch(err){toast('Chyba pri importe');}
   };
@@ -995,6 +1003,17 @@ function savePortSettings(){
 }
 
 function portSetBgClick(e){if(e.target===document.getElementById('port-set-modal'))document.getElementById('port-set-modal').classList.remove('open');}
+
+// iPhone často appku len „zobudí“ bez načítania: po dlhšej pauze alebo v novom mesiaci prejdi na aktuálny mesiac
+let hiddenAt=0,lastSeenN=ymNum(curY,curM);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hiddenAt=Date.now();return;}
+  const now=new Date(),n=ymNum(now.getFullYear(),now.getMonth());
+  const newMonth=n!==lastSeenN;
+  const busy=document.querySelector('.modal-bg.open')||document.getElementById('s-add').classList.contains('active');
+  if(newMonth){lastSeenN=n;checkRec();}
+  if(!busy&&(newMonth||Date.now()-hiddenAt>30*60*1000)){curY=now.getFullYear();curM=now.getMonth();activeF='all';showS('dashboard');}
+});
 
 checkRec();renderDash();
 </script>
